@@ -3,14 +3,6 @@ import {
   fakeOrderPaginated,
 } from "@/slices/order/entities/OrderEntity.spec";
 import { Repository } from "@/application/infra/contracts/repository";
-import { OrderData, OrderPaginated } from "@/slices/order/entities";
-import {
-  AddOrderRepository,
-  DeleteOrderRepository,
-  LoadOrderByPageRepository,
-  LoadOrderRepository,
-  UpdateOrderRepository,
-} from "./contracts";
 import { Query } from "@/application/types";
 import MockDate from "mockdate";
 import { mock, MockProxy } from "jest-mock-extended";

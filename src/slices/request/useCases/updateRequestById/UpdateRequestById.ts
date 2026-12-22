@@ -4,10 +4,7 @@ import {
   InvalidParamError,
   SlotTakenError,
 } from "@/application/errors";
-import {
-  CANCELLED_STATUS_ARRAY,
-  RESCHEDULE_STATUS_ARRAY,
-} from "@/application/constants";
+import { CANCELLED_STATUS_ARRAY, RESCHEDULE_STATUS_ARRAY } from "@/application/constants";
 import { sameId } from "@/application/helpers/http/accessScope";
 import { Transaction } from "@/application/infra/database/transaction";
 import { RequestData } from "@/slices/request/entities";
@@ -78,7 +75,9 @@ const SALON_FIELDS = ["order", "fidelity"];
 
 const pick = (data: any, fields: string[]): any =>
   Object.fromEntries(
-    fields.filter((field) => data[field] !== undefined).map((field) => [field, data[field]])
+    fields
+      .filter((field) => data[field] !== undefined)
+      .map((field) => [field, data[field]])
   );
 const isCancelled = (status: number) => CANCELLED_STATUS_ARRAY.includes(status);
 

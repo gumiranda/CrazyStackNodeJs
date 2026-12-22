@@ -3,14 +3,6 @@ import {
   fakeRequestPaginated,
 } from "@/slices/request/entities/RequestEntity.spec";
 import { Repository } from "@/application/infra/contracts/repository";
-import { RequestData, RequestPaginated } from "@/slices/request/entities";
-import {
-  AddRequestRepository,
-  DeleteRequestRepository,
-  LoadRequestByPageRepository,
-  LoadRequestRepository,
-  UpdateRequestRepository,
-} from "./contracts";
 import { Query } from "@/application/types";
 import MockDate from "mockdate";
 import { mock, MockProxy } from "jest-mock-extended";

@@ -29,7 +29,8 @@ export const addCategoryPlacePostSchema = {
   schema: {
     body: bodyAddCategoryPlaceJsonSchema,
     response: { 200: addCategoryPlaceResponse },
-    headers: headersJsonSchema,security: [{ bearerAuth: [] }],
+    headers: headersJsonSchema,
+    security: [{ bearerAuth: [] }],
   },
 };
 
@@ -53,7 +54,8 @@ const loadCategoryPlaceResponse = {
 };
 export const loadCategoryPlaceGetSchema = {
   schema: {
-    headers: headersJsonSchema,security: [{ bearerAuth: [] }],
+    headers: headersJsonSchema,
+    security: [{ bearerAuth: [] }],
     querystring: queryStringJsonLoadCategoryPlaceSchema,
     response: {
       200: loadCategoryPlaceResponse,
@@ -71,7 +73,8 @@ const queryStringJsonDeleteCategoryPlaceSchema = {
 };
 export const deleteCategoryPlaceSchema = {
   schema: {
-    headers: headersJsonSchema,security: [{ bearerAuth: [] }],
+    headers: headersJsonSchema,
+    security: [{ bearerAuth: [] }],
     querystring: queryStringJsonDeleteCategoryPlaceSchema,
     response: {
       200: deleteCategoryPlaceResponse,
@@ -103,7 +106,8 @@ const updateCategoryPlaceBody = {
 };
 export const updateCategoryPlaceSchema = {
   schema: {
-    headers: headersJsonSchema,security: [{ bearerAuth: [] }],
+    headers: headersJsonSchema,
+    security: [{ bearerAuth: [] }],
     querystring: queryStringJsonUpdateCategoryPlaceSchema,
     body: updateCategoryPlaceBody,
     response: {
@@ -111,7 +115,9 @@ export const updateCategoryPlaceSchema = {
     },
   },
 };
-const queryStringJsonLoadCategoryPlaceByPageSchema = listQuerySchema(listFilters.CategoryPlace);
+const queryStringJsonLoadCategoryPlaceByPageSchema = listQuerySchema(
+  listFilters.CategoryPlace
+);
 const loadCategoryPlaceByPageResponse = {
   type: "object",
   properties: {
@@ -134,7 +140,8 @@ const loadCategoryPlaceByPageResponse = {
 };
 export const loadCategoryPlaceByPageGetSchema = {
   schema: {
-    headers: headersJsonSchema,security: [{ bearerAuth: [] }],
+    headers: headersJsonSchema,
+    security: [{ bearerAuth: [] }],
     querystring: queryStringJsonLoadCategoryPlaceByPageSchema,
     response: {
       200: loadCategoryPlaceByPageResponse,

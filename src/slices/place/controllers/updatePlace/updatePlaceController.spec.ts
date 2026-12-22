@@ -28,11 +28,7 @@ describe("UpdatePlaceController", () => {
     MockDate.reset();
   });
   beforeEach(() => {
-    testInstance = new UpdatePlaceController(
-      validationQuery,
-      validationBody,
-      updatePlace
-    );
+    testInstance = new UpdatePlaceController(validationQuery, validationBody, updatePlace);
   });
   it("should extends class Controller", async () => {
     expect(testInstance).toBeInstanceOf(Controller);
@@ -60,9 +56,9 @@ describe("UpdatePlaceController", () => {
       })
     );
     expect(updatePlace).toHaveBeenCalledWith(
-       {
+      {
         fields: {
-         ...fakePlaceEntity,
+          ...fakePlaceEntity,
           createdById: fakeUserEntity?._id,
         },
         options: {},

@@ -8,9 +8,6 @@ export const makeAddPlaceController = (): Controller => {
   const requiredFields = ["name"];
   return makeLogController(
     "addPlace",
-    new AddPlaceController(
-      makeValidationComposite(requiredFields),
-      makeAddPlaceFactory()
-    )
+    new AddPlaceController(makeValidationComposite(requiredFields), makeAddPlaceFactory())
   );
 };

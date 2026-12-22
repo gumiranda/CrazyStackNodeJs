@@ -1,11 +1,7 @@
 import { UpdateRequestById } from "./UpdateRequestById";
 import { mock, MockProxy } from "jest-mock-extended";
 import MockDate from "mockdate";
-import {
-  AccessDeniedError,
-  ConflictError,
-  InvalidParamError,
-} from "@/application/errors";
+import { AccessDeniedError, ConflictError, InvalidParamError } from "@/application/errors";
 import { AddOrderRepository } from "@/slices/order/repositories";
 import {
   AddAppointmentRepository,
@@ -162,9 +158,7 @@ describe("UpdateRequestById useCase", () => {
     });
     it("Should not let the salon rate or cancel as the client", async () => {
       await expect(update({ status: 9 }, owner)).rejects.toThrow(AccessDeniedError);
-      await expect(update({ status: 3 }, professional)).rejects.toThrow(
-        AccessDeniedError
-      );
+      await expect(update({ status: 3 }, professional)).rejects.toThrow(AccessDeniedError);
     });
     it("Should find the owner when the request holds the id of the owner's user", async () => {
       mockOwner.loadOwner.mockImplementation(async (query: any) =>
@@ -214,7 +208,10 @@ describe("UpdateRequestById useCase", () => {
     });
     it("Should not let the client set the order or the points", async () => {
       mockRepo.loadRequest.mockResolvedValue(future);
-      await update({ status: 3, order: { totalValue: 0 }, fidelity: { points: 9 } }, client);
+      await update(
+        { status: 3, order: { totalValue: 0 }, fidelity: { points: 9 } },
+        client
+      );
       const [, changes] = mockRepo.updateRequest.mock.calls[0];
       expect(changes).not.toHaveProperty("order");
       expect(changes).not.toHaveProperty("fidelity");
@@ -240,15 +237,17 @@ describe("UpdateRequestById useCase", () => {
         role: "professional",
         ownerId: "ownerId",
       } as any);
-      await expect(
-        update({ status: 1, professionalId: "other" })
-      ).resolves.toMatchObject({ professionalId: "other" });
+      await expect(update({ status: 1, professionalId: "other" })).resolves.toMatchObject({
+        professionalId: "other",
+      });
     });
   });
 
   describe("the status flow", () => {
     it("Should throws if the transition is not allowed", async () => {
-      await expect(update({ status: 7 })).rejects.toThrow("Erro ao atualizar a solicitação");
+      await expect(update({ status: 7 })).rejects.toThrow(
+        "Erro ao atualizar a solicitação"
+      );
       expect(mockRepo.updateRequest).not.toHaveBeenCalled();
     });
     it("Should throws if someone else changed the request in the meantime", async () => {

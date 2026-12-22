@@ -27,6 +27,8 @@ export class LoadAppointmentController extends Controller {
       fields: httpRequest?.query,
       options: {},
     });
-    return ok(canAccess(httpRequest, appointmentLoaded, PARTICIPANTS) ? appointmentLoaded : null);
+    return ok(
+      canAccess(httpRequest, appointmentLoaded, PARTICIPANTS) ? appointmentLoaded : null
+    );
   }
 }

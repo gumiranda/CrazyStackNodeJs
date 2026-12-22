@@ -1,13 +1,5 @@
 import { fakeRideEntity, fakeRidePaginated } from "@/slices/ride/entities/RideEntity.spec";
 import { Repository } from "@/application/infra/contracts/repository";
-import { RideData, RidePaginated } from "@/slices/ride/entities";
-import {
-  AddRideRepository,
-  DeleteRideRepository,
-  LoadRideByPageRepository,
-  LoadRideRepository,
-  UpdateRideRepository,
-} from "./contracts";
 import { Query } from "@/application/types";
 import MockDate from "mockdate";
 import { mock, MockProxy } from "jest-mock-extended";

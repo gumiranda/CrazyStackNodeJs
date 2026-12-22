@@ -106,7 +106,9 @@ export const updateTransactionSchema = {
     },
   },
 };
-const queryStringJsonLoadTransactionByPageSchema = listQuerySchema(listFilters.Transaction);
+const queryStringJsonLoadTransactionByPageSchema = listQuerySchema(
+  listFilters.Transaction
+);
 const loadTransactionByPageResponse = {
   type: "object",
   properties: {

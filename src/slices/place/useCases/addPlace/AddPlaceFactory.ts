@@ -4,6 +4,8 @@ import { PlaceRepository } from "@/slices/place/repositories";
 import { addPlace, AddPlace } from "@/slices/place/useCases";
 
 export const makeAddPlaceFactory = (): AddPlace => {
-  const repository = new PlaceRepository(makeDatabaseInstance(whiteLabel.database,"place"));
+  const repository = new PlaceRepository(
+    makeDatabaseInstance(whiteLabel.database, "place")
+  );
   return addPlace(repository);
 };

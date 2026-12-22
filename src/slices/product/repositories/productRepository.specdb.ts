@@ -3,14 +3,6 @@ import {
   fakeProductPaginated,
 } from "@/slices/product/entities/ProductEntity.spec";
 import { Repository } from "@/application/infra/contracts/repository";
-import { ProductData, ProductPaginated } from "@/slices/product/entities";
-import {
-  AddProductRepository,
-  DeleteProductRepository,
-  LoadProductByPageRepository,
-  LoadProductRepository,
-  UpdateProductRepository,
-} from "./contracts";
 import { Query } from "@/application/types";
 import MockDate from "mockdate";
 import { mock, MockProxy } from "jest-mock-extended";

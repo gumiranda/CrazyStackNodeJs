@@ -1,7 +1,4 @@
-import {
-  validateAvailableTimes,
-  ValidateAvailableTimes,
-} from "@/slices/appointment/useCases";
+import { ValidateAvailableTimes } from "@/slices/appointment/useCases";
 /* eslint-disable no-unsafe-optional-chaining */
 import {
   HttpRequest,

@@ -1,11 +1,5 @@
 import MockDate from "mockdate";
-import {
-  addDays,
-  Authentication,
-  ok,
-  unauthorized,
-  Validation,
-} from "@/application/helpers";
+import { Authentication, ok, unauthorized, Validation } from "@/application/helpers";
 import { MockProxy, mock } from "jest-mock-extended";
 import { WhoAmIController } from "./whoAmIController";
 import { fakeAccountEntity } from "@/slices/account/entities/AccountEntity.spec";

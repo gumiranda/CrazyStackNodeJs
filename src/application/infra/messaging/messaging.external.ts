@@ -78,7 +78,10 @@ const brokers = {
           groupId: `group-${topic}`,
           topics: [topic],
         });
-        const read = partitions.reduce((total, { offset }) => total + Math.max(+offset, 0), 0);
+        const read = partitions.reduce(
+          (total, { offset }) => total + Math.max(+offset, 0),
+          0
+        );
         return (await written(topic)) - read;
       } finally {
         await admin.disconnect();

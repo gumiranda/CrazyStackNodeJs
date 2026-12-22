@@ -5,9 +5,7 @@ import { LoadAverageRatingResultRepository } from "../../contracts";
 import { RatingResultAverage } from "@/slices/ratingResult/entities";
 import { SQLQueryBuilder } from "@/application/helpers";
 
-export class RatingResultAggregatePgRepository
-  implements LoadAverageRatingResultRepository
-{
+export class RatingResultAggregatePgRepository implements LoadAverageRatingResultRepository {
   constructor(private readonly repository: PostgresRepository) {}
   async loadAverageRatingResult(query: Query): Promise<RatingResultAverage | null> {
     if (!query?.fields) {

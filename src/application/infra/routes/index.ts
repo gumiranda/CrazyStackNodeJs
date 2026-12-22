@@ -40,8 +40,8 @@ const routes = [
   account,
   category,
   // ADD FUNCTION IMPORTS
-place,
-categoryPlace,
+  place,
+  categoryPlace,
   trend,
   follow,
   tweetlike,

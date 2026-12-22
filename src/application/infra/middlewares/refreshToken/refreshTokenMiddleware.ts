@@ -13,7 +13,10 @@ import { AccessDeniedError } from "@/application/errors";
 import { env } from "@/application/infra/config";
 
 export class RefreshTokenMiddleware implements Middleware {
-  constructor(private readonly loadUser: LoadUser, private readonly roles: string[]) {}
+  constructor(
+    private readonly loadUser: LoadUser,
+    private readonly roles: string[]
+  ) {}
   private async verifyToken(token: string, secret: string): Promise<any> {
     try {
       return jwt.verify(token, secret);

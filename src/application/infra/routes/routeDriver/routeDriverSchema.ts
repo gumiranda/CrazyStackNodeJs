@@ -121,7 +121,9 @@ export const updateRouteDriverSchema = {
     // },
   },
 };
-const queryStringJsonLoadRouteDriverByPageSchema = listQuerySchema(listFilters.RouteDriver);
+const queryStringJsonLoadRouteDriverByPageSchema = listQuerySchema(
+  listFilters.RouteDriver
+);
 const loadRouteDriverByPageResponse = {
   type: "object",
   properties: {

@@ -28,11 +28,7 @@ describe("UpdatePhotoController", () => {
     MockDate.reset();
   });
   beforeEach(() => {
-    testInstance = new UpdatePhotoController(
-      validationQuery,
-      validationBody,
-      updatePhoto
-    );
+    testInstance = new UpdatePhotoController(validationQuery, validationBody, updatePhoto);
   });
   it("should extends class Controller", async () => {
     expect(testInstance).toBeInstanceOf(Controller);
@@ -60,9 +56,9 @@ describe("UpdatePhotoController", () => {
       })
     );
     expect(updatePhoto).toHaveBeenCalledWith(
-       {
+      {
         fields: {
-         ...fakePhotoEntity,
+          ...fakePhotoEntity,
           createdById: fakeUserEntity?._id,
         },
         options: {},

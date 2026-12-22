@@ -3,14 +3,6 @@ import {
   fakeFidelityPaginated,
 } from "@/slices/fidelity/entities/FidelityEntity.spec";
 import { Repository } from "@/application/infra/contracts/repository";
-import { FidelityData, FidelityPaginated } from "@/slices/fidelity/entities";
-import {
-  AddFidelityRepository,
-  DeleteFidelityRepository,
-  LoadFidelityByPageRepository,
-  LoadFidelityRepository,
-  UpdateFidelityRepository,
-} from "./contracts";
 import { Query } from "@/application/types";
 import MockDate from "mockdate";
 import { mock, MockProxy } from "jest-mock-extended";

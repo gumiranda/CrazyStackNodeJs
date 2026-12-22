@@ -140,7 +140,9 @@ export const updateRatingResultSchema = {
     },
   },
 };
-const queryStringJsonLoadRatingResultByPageSchema = listQuerySchema(listFilters.RatingResult);
+const queryStringJsonLoadRatingResultByPageSchema = listQuerySchema(
+  listFilters.RatingResult
+);
 const loadRatingResultByPageResponse = {
   type: "object",
   properties: {

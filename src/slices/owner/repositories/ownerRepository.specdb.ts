@@ -3,14 +3,6 @@ import {
   fakeOwnerPaginated,
 } from "@/slices/owner/entities/OwnerEntity.spec";
 import { Repository } from "@/application/infra/contracts/repository";
-import { OwnerData, OwnerPaginated } from "@/slices/owner/entities";
-import {
-  AddOwnerRepository,
-  DeleteOwnerRepository,
-  LoadOwnerByPageRepository,
-  LoadOwnerRepository,
-  UpdateOwnerRepository,
-} from "./contracts";
 import { Query } from "@/application/types";
 import MockDate from "mockdate";
 import { mock, MockProxy } from "jest-mock-extended";

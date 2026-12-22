@@ -1,11 +1,10 @@
 import MockDate from "mockdate";
-import { badRequest, ok, Validation } from "@/application/helpers";
+import { badRequest, Validation } from "@/application/helpers";
 import { MockProxy, mock } from "jest-mock-extended";
 import { DeleteTweetController } from "./deleteTweetController";
 import { fakeTweetEntity } from "@/slices/social-network/tweet/entities/TweetEntity.spec";
 import { Controller } from "@/application/infra/contracts";
 import { MissingParamError } from "@/application/errors";
-import { fakeUserEntity } from "@/slices/user/entities/UserEntity.spec";
 
 describe("DeleteTweetController", () => {
   let testInstance: DeleteTweetController;

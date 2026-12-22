@@ -1,9 +1,4 @@
-import {
-  fakeAppointmentEntity,
-  fakeAppointmentPaginated,
-  fakeAvailableTimesEntity,
-  fakeQueryAvailableTimesRepository,
-} from "@/slices/appointment/entities/AppointmentEntity.spec";
+import { fakeAvailableTimesEntity, fakeQueryAvailableTimesRepository } from "@/slices/appointment/entities/AppointmentEntity.spec";
 import { Query } from "@/application/types";
 import MockDate from "mockdate";
 import { mock, MockProxy } from "jest-mock-extended";
@@ -56,10 +51,9 @@ describe("Appointment Mongo Repository", () => {
       active: true,
       professionalId: new ObjectId(fakeId),
     });
-    expect(pipeline.filter((s: any) => s.$lookup).map((s: any) => s.$lookup.from)).toEqual([
-      "users",
-      "owner",
-    ]);
+    expect(pipeline.filter((s: any) => s.$lookup).map((s: any) => s.$lookup.from)).toEqual(
+      ["users", "owner"]
+    );
     expect(pipeline.filter((s: any) => s.$unwind).map((s: any) => s.$unwind)).toEqual([
       { path: "$owner", preserveNullAndEmptyArrays: true },
     ]);

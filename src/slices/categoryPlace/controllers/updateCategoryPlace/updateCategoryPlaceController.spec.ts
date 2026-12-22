@@ -60,9 +60,9 @@ describe("UpdateCategoryPlaceController", () => {
       })
     );
     expect(updateCategoryPlace).toHaveBeenCalledWith(
-       {
+      {
         fields: {
-         ...fakeCategoryPlaceEntity,
+          ...fakeCategoryPlaceEntity,
           createdById: fakeUserEntity?._id,
         },
         options: {},

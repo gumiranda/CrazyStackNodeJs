@@ -3,11 +3,7 @@ import { LogRepository, Controller } from "@/application/infra/contracts";
 import { LogController } from "./logController";
 import { fakeUserEntity } from "@/slices/user/entities/UserEntity.spec";
 import { HttpRequest, ok, serverError } from "@/application/helpers/http";
-import {
-  AccessDeniedError,
-  ConflictError,
-  InvalidParamError,
-} from "@/application/errors";
+import { AccessDeniedError, ConflictError, InvalidParamError } from "@/application/errors";
 
 describe("logController", () => {
   let testInstance: LogController;

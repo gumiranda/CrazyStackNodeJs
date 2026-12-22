@@ -229,7 +229,9 @@ export const updateAppointmentSchema = {
     },
   },
 };
-const queryStringJsonLoadAppointmentByPageSchema = listQuerySchema(listFilters.Appointment);
+const queryStringJsonLoadAppointmentByPageSchema = listQuerySchema(
+  listFilters.Appointment
+);
 export const loadInvoiceSchema = {
   schema: {
     headers: headersJsonSchema,

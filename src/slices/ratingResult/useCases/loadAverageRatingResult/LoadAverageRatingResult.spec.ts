@@ -2,10 +2,7 @@ import { LoadAverageRatingResultRepository } from "@/slices/ratingResult/reposit
 import MockDate from "mockdate";
 import { mock, MockProxy } from "jest-mock-extended";
 import { Query } from "@/application/types";
-import {
-  fakeRatingResultEntity,
-  fakeRatingResultAverage,
-} from "@/slices/ratingResult/entities/RatingResultEntity.spec";
+import { fakeRatingResultAverage } from "@/slices/ratingResult/entities/RatingResultEntity.spec";
 import {
   LoadAverageRatingResult,
   loadAverageRatingResult,

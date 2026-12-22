@@ -3,14 +3,6 @@ import {
   fakeRatingPaginated,
 } from "@/slices/rating/entities/RatingEntity.spec";
 import { Repository } from "@/application/infra/contracts/repository";
-import { RatingData, RatingPaginated } from "@/slices/rating/entities";
-import {
-  AddRatingRepository,
-  DeleteRatingRepository,
-  LoadRatingByPageRepository,
-  LoadRatingRepository,
-  UpdateRatingRepository,
-} from "./contracts";
 import { Query } from "@/application/types";
 import MockDate from "mockdate";
 import { mock, MockProxy } from "jest-mock-extended";

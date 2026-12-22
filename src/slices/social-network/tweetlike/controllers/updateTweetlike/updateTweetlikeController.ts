@@ -37,8 +37,8 @@ export class UpdateTweetlikeController extends Controller {
       {
         ...httpRequest?.body,
         ...(httpRequest?.userLogged?.slug
-        ? { userSlug: httpRequest.userLogged.slug }
-        : {}),
+          ? { userSlug: httpRequest.userLogged.slug }
+          : {}),
       }
     );
     return ok(tweetlikeUpdated);

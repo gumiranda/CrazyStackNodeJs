@@ -4,6 +4,8 @@ import { PlaceRepository } from "@/slices/place/repositories";
 import { deletePlace, DeletePlace } from "@/slices/place/useCases";
 
 export const makeDeletePlaceFactory = (): DeletePlace => {
-  const repository = new PlaceRepository(makeDatabaseInstance(whiteLabel.database,"place"));
+  const repository = new PlaceRepository(
+    makeDatabaseInstance(whiteLabel.database, "place")
+  );
   return deletePlace(repository);
 };

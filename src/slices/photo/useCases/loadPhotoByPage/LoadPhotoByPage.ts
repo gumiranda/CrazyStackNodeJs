@@ -4,10 +4,9 @@ import { Query } from "@/application/types";
 
 export type LoadPhotoByPage = (query: Query) => Promise<PhotoPaginated | null>;
 export type LoadPhotoByPageSignature = (
-    loadPhotoByPage: LoadPhotoByPageRepository
+  loadPhotoByPage: LoadPhotoByPageRepository
 ) => LoadPhotoByPage;
 export const loadPhotoByPage: LoadPhotoByPageSignature =
-    (loadPhotoByPageRepository: LoadPhotoByPageRepository) =>
-    async (query: Query) => {
-        return loadPhotoByPageRepository.loadPhotoByPage(query);
-    };
+  (loadPhotoByPageRepository: LoadPhotoByPageRepository) => async (query: Query) => {
+    return loadPhotoByPageRepository.loadPhotoByPage(query);
+  };
