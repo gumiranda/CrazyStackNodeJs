@@ -1,5 +1,14 @@
-import { Pool } from "pg";
+import { AsyncLocalStorage } from "async_hooks";
+import { Pool, defaults, types } from "pg";
 import { env } from "../../config";
+
+// The columns are TIMESTAMP (no time zone): always write and read them as UTC, so the
+// stored instant does not depend on the time zone of the server.
+defaults.parseInputDatesAsUTC = true;
+types.setTypeParser(
+  types.builtins.TIMESTAMP,
+  (value: string) => new Date(`${value.replace(" ", "T")}Z`)
+);
 
 // `ssl` can be turned off for a local database with `?sslmode=disable` in DATABASE_URL.
 export const pool = new Pool({
@@ -7,8 +16,40 @@ export const pool = new Pool({
   ssl: true,
 });
 
+/** Client of the transaction running in the current async flow (one per request). */
+const transactionClient = new AsyncLocalStorage<any>();
+
 export async function connect(): Promise<any> {
+  const client = transactionClient.getStore();
+  if (client) {
+    // Whoever opened the transaction releases the client.
+    return {
+      query: (...args: any[]) => client.query(...args),
+      release: () => undefined,
+    };
+  }
   return pool.connect();
+}
+
+export async function runInPostgresTransaction<T>(work: () => Promise<T>): Promise<T> {
+  if (transactionClient.getStore()) {
+    return work();
+  }
+  const client = await pool.connect();
+  try {
+    await client.query("BEGIN");
+    const result = await transactionClient.run(client, work);
+    await client.query("COMMIT");
+    client.release();
+    return result;
+  } catch (error) {
+    // A client that cannot roll back is destroyed instead of going back to the pool.
+    await client.query("ROLLBACK").then(
+      () => client.release(),
+      (rollbackError: Error) => client.release(rollbackError)
+    );
+    throw error;
+  }
 }
 
 export async function closePool() {

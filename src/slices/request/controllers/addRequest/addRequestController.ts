@@ -21,10 +21,10 @@ export class AddRequestController extends Controller {
     if (errors?.length > 0) {
       return badRequest(errors);
     }
-    const requestCreated = await this.addRequest({
-      ...httpRequest?.body,
-      createdById: httpRequest?.userId,
-    });
+    const requestCreated = await this.addRequest(
+      { ...httpRequest?.body, createdById: httpRequest?.userId },
+      { userId: httpRequest?.userId, role: httpRequest?.userLogged?.role }
+    );
     return ok(requestCreated);
   }
 }

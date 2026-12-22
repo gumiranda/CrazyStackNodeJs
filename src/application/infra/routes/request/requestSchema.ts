@@ -3,6 +3,7 @@ import { listFilters, listQuerySchema } from "../listQuerySchema";
 
 const bodyAddRequestJsonSchema = {
   type: "object",
+  additionalProperties: false,
   required: [
     "message",
     "serviceId",
@@ -40,6 +41,11 @@ const bodyAddRequestJsonSchema = {
     clientName: { type: "string" },
     ownerName: { type: "string" },
     status: { type: "integer" },
+    name: { type: "string" },
+    push: { type: "boolean" },
+    email: { type: "boolean" },
+    ride: { type: "object" },
+    recurrence: { type: "object" },
   },
 };
 const headersJsonSchema = {
@@ -185,17 +191,15 @@ const updateRequestResponse = {
     createdById: { type: "string" },
   },
 };
+// Who takes part in the request (owner, client, creator) cannot change after it is created
 const updateRequestBody = {
   type: "object",
+  additionalProperties: false,
   properties: {
     message: { type: "string" },
     duration: { type: "number" },
     serviceId: idSchema,
-    ownerId: idSchema,
-    clientId: idSchema,
-    clientUserId: idSchema,
     professionalId: idSchema,
-    createdForId: idSchema,
     endDate: { type: "string" },
     initDate: { type: "string" },
     haveDelivery: { type: "boolean" },
@@ -207,6 +211,10 @@ const updateRequestBody = {
     clientName: { type: "string" },
     ownerName: { type: "string" },
     status: { type: "integer" },
+    order: { type: "object" },
+    fidelity: { type: "object" },
+    ride: { type: "object" },
+    recurrence: { type: "object" },
   },
 };
 export const updateRequestSchema = {

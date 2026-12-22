@@ -6,7 +6,7 @@ import {
   endOfDay,
   formatISO,
   intervalsOverlapping,
-  isBeforeToday,
+  isBefore,
   isToday,
   parseISO,
   setHours,
@@ -14,6 +14,7 @@ import {
   setMinutes,
   setSeconds,
   startOfDay,
+  subHours,
   trataTimezone,
 } from "@/application/helpers/dateFns";
 import { env } from "@/application/infra";
@@ -150,17 +151,19 @@ export const getHoursObject = (
   }
   return { hourStart: [], hourEnd: [], hourLunchStart: [], hourLunchEnd: [] };
 };
+/** Production runs in UTC and the business hours are in Brazilian time (UTC-3). */
+const businessHoursOffset = () => (env.environment === "production" ? 3 : 0);
+
+/** Day (as `queryDateGenerator` expects it) whose business hours can contain the date. */
+export const startOfBusinessDay = (date: Date): Date =>
+  startOfDay(subHours(date, businessHoursOffset()));
+
 export const getDateWithCustomHourAndMinutes = (
   getDateWithCustomHourAndMinutesInput: GetDateWithCustomHourAndMinutesInput
 ): Date => {
   const { hours, minutes, date } = getDateWithCustomHourAndMinutesInput;
   let dateAux = cloneDate(date);
-  //forçar horario do brasil
-  let newHours = hours + 3;
-  if (env.environment !== "production") {
-    newHours = hours;
-  }
-  dateAux = setHours(dateAux, newHours);
+  dateAux = setHours(dateAux, hours + businessHoursOffset());
   dateAux = setMinutes(dateAux, minutes);
   dateAux = setMili(dateAux, 0);
   dateAux = setSeconds(dateAux, 0);
@@ -544,7 +547,7 @@ export const calculateTimeAvailable = (
 };
 export const queryDateGenerator = (date: string): QueryDate | null => {
   const dateRequest = trataTimezone(new Date(date));
-  if (!isBeforeToday(dateRequest)) {
+  if (!isBefore(dateRequest, startOfBusinessDay(new Date()))) {
     let dateQuery;
     if (isToday(dateRequest)) {
       dateQuery = cloneDate(dateRequest);
@@ -552,8 +555,8 @@ export const queryDateGenerator = (date: string): QueryDate | null => {
       dateQuery = startOfDay(dateRequest);
     }
     const dayOfWeekFound = dayOfWeek(dateQuery);
-    const endDay = formatISO(endOfDay(dateRequest));
-    const initDay = formatISO(startOfDay(dateRequest));
+    const endDay = formatISO(subHours(endOfDay(dateRequest), -businessHoursOffset()));
+    const initDay = formatISO(subHours(startOfDay(dateRequest), -businessHoursOffset()));
     return { dayOfWeekFound, endDay, initDay, dateQuery };
   }
   return null;

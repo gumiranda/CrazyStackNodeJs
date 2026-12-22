@@ -9,13 +9,15 @@ export class OrderHandler extends AbstractHandler {
     private readonly orderRepository: AddOrderRepository,
     private readonly serviceRepository: UpdateServiceRepository,
     private readonly userRepository: UpdateUserRepository,
-    private readonly clientRepository: UpdateClientRepository
+    private readonly clientRepository: UpdateClientRepository,
+    private readonly ownerUserId?: string
   ) {
     super();
   }
   override async handle(request: any): Promise<any> {
     if (request?.status === 10) {
       const orderAdded = await this.orderRepository.addOrder({
+        requestId: request?._id,
         name: "pedidoEfetivado",
         createdById: request?.createdById,
         createdAt: new Date(),
@@ -48,35 +50,25 @@ export class OrderHandler extends AbstractHandler {
       if (!incrementAppointmentsService) {
         throw new Error("Erro ao incrementar o total de agendamentos da tabela service");
       }
-      const incrementAppointmentsProfessional =
-        await this.userRepository.incrementAppointmentsTotal({
-          fields: { _id: request?.professionalId },
-          options: {},
-        });
-      if (!incrementAppointmentsProfessional) {
-        throw new Error(
-          "Erro ao incrementar o total de agendamentos da tabela user para professional"
-        );
-      }
-      const incrementAppointmentsOwner =
-        await this.userRepository.incrementAppointmentsTotal({
-          fields: { _id: request?.ownerId },
-          options: {},
-        });
-      if (!incrementAppointmentsOwner) {
-        throw new Error(
-          "Erro ao incrementar o total de agendamentos da tabela user para owner"
-        );
-      }
-      const incrementAppointmentsClientUserId =
-        await this.userRepository.incrementAppointmentsTotal({
-          fields: { _id: request?.clientUserId },
-          options: {},
-        });
-      if (!incrementAppointmentsClientUserId) {
-        throw new Error(
-          "Erro ao incrementar o total de agendamentos da tabela user para client"
-        );
+      // The owner may also be the professional: each user counts the appointment once
+      const users = new Map(
+        [
+          [request?.professionalId, "professional"],
+          [this.ownerUserId, "owner"],
+          [request?.clientUserId, "client"],
+        ].map(([userId, party]) => [String(userId), { userId, party }])
+      );
+      for (const { userId, party } of users.values()) {
+        const incrementAppointmentsUser =
+          await this.userRepository.incrementAppointmentsTotal({
+            fields: { _id: userId },
+            options: {},
+          });
+        if (!incrementAppointmentsUser) {
+          throw new Error(
+            `Erro ao incrementar o total de agendamentos da tabela user para ${party}`
+          );
+        }
       }
       const incrementAppointmentsClientId =
         await this.clientRepository.incrementAppointmentsTotal({

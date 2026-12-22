@@ -170,7 +170,7 @@ describe("Appointment", () => {
       createdAt: new Date(),
       updatedAt: new Date(),
       cancelled: false,
-      cancelledBy: undefined,
+      cancelledById: undefined,
     });
   });
 });

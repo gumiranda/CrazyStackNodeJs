@@ -2,7 +2,7 @@ module.exports = {
   bail: 1,
   clearMocks: true,
   collectCoverage: true,
-  setupFiles: ["dotenv/config"],
+  setupFiles: ["<rootDir>/jest-isolated-env.js"],
   roots: ["<rootDir>/src"],
   collectCoverageFrom: [
     "<rootDir>/src/**/*.ts",
@@ -17,7 +17,16 @@ module.exports = {
   testEnvironment: "node",
   transform: {
     ".+\\.ts$": "ts-jest",
+    // cookie (used by fastify.inject) is only published as ESM
+    "node_modules/cookie/.+\\.js$": [
+      "ts-jest",
+      {
+        isolatedModules: true,
+        tsconfig: { allowJs: true, module: "commonjs", target: "es2021" },
+      },
+    ],
   },
+  transformIgnorePatterns: ["/node_modules/(?!cookie/)"],
   moduleNameMapper: {
     "@/(.*)": "<rootDir>/src/$1",
   },

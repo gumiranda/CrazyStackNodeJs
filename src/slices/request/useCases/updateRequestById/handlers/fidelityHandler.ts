@@ -6,17 +6,15 @@ export class FidelityHandler extends AbstractHandler {
     super();
   }
   override async handle(request: any): Promise<any> {
-    if (
-      request?.haveFidelity === true &&
-      (request?.status === 10 || request?.status === 11)
-    ) {
+    // Only when the service is finished: rating it (11) afterwards must not pay the points again
+    if (request?.haveFidelity === true && request?.status === 10) {
       const fidelityAdded = await this.addFidelityRepository.addFidelity({
         active: true,
         ownerId: request?.ownerId,
         createdById: request?.createdById,
         name: request?.name,
-        requestId: request?.requestId,
-        points: request?.fidelity?.points,
+        requestId: request?._id,
+        points: request?.fidelity?.points ?? 0,
         clientId: request?.clientId,
         createdAt: new Date(),
         updatedAt: new Date(),

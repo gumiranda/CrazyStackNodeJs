@@ -1,6 +1,6 @@
 import { HttpRequest } from "./http";
 
-const sameId = (a: any, b: any) => !!a && !!b && String(a) === String(b);
+export const sameId = (a: any, b: any) => !!a && !!b && String(a) === String(b);
 
 /**
  * Restricts a query to what the logged user may see. Admin sees everything. With

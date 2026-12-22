@@ -5,6 +5,7 @@ import {
   Validation,
   badRequest,
   ok,
+  scopeToUser,
 } from "@/application/helpers";
 import { Controller } from "@/application/infra/contracts";
 import { LoadInvoice } from "@/slices/appointment/useCases";
@@ -22,7 +23,10 @@ export class LoadInvoiceController extends Controller {
       return badRequest(errors);
     }
     const appointmentLoaded = await this.loadInvoice({
-      fields: httpRequest?.query,
+      fields:
+        httpRequest?.userLogged?.role === "professional"
+          ? { ...httpRequest?.query, professionalId: httpRequest?.userId }
+          : scopeToUser(httpRequest, httpRequest?.query, { byBusiness: true }),
       options: {},
     });
     return ok(appointmentLoaded);

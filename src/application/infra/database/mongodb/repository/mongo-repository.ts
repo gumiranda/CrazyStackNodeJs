@@ -3,6 +3,7 @@ import {
   mapQueryParamsToQueryMongo,
   MongoHelper,
 } from "@/application/infra/database/mongodb";
+import { ConflictError } from "@/application/errors";
 import { Repository } from "@/application/infra/contracts/repository";
 import { Collection, ObjectId } from "mongodb";
 
@@ -34,7 +35,14 @@ export class MongoRepository extends Repository {
   async insertOne(data: any): Promise<any> {
     const collection = await this.getCollection();
     const session = await MongoHelper.getSession();
-    return collection.insertOne(mapAnyToMongoObject(data), { session });
+    try {
+      return await collection.insertOne(mapAnyToMongoObject(data), { session });
+    } catch (error: any) {
+      if (error?.code === DUPLICATE_KEY) {
+        throw new ConflictError();
+      }
+      throw error;
+    }
   }
   async add(data: any): Promise<any> {
     const collection = await this.getCollection();
@@ -52,16 +60,7 @@ export class MongoRepository extends Repository {
     return null;
   }
   async updateOne(query: any, data: any): Promise<any> {
-    const collection = await this.getCollection();
-    const session = await MongoHelper.getSession();
-    if (query._id) {
-      query._id = new ObjectId(query._id);
-    }
-    return collection.updateOne(
-      mapQueryParamsToQueryMongo(query),
-      { $set: mapAnyToMongoObject(data) },
-      { upsert: false, session }
-    );
+    return this.update(query, data);
   }
   async upsertAndPush(query: any, data: any, pushData: any): Promise<any> {
     const collection = await this.getCollection();
@@ -83,35 +82,31 @@ export class MongoRepository extends Repository {
       throw error;
     }
   }
-  async update(query: any, data: any): Promise<any> {
-    const collection = await this.getCollection();
-    const session = await MongoHelper.getSession();
-    const result = await this.updateOne(query, data);
-    if (result?.matchedCount === 1) {
-      return collection.findOne(mapQueryParamsToQueryMongo(query), { session });
-    }
-    return null;
-  }
-  async incrementOne(query: any, data: any): Promise<any> {
+  /**
+   * Finds and changes in one step: the query can hold the state the record must still
+   * have (e.g. `status`), and only one of two concurrent writers gets the record back.
+   */
+  private async findAndChange(query: any, change: any): Promise<any> {
     const collection = await this.getCollection();
     const session = await MongoHelper.getSession();
     if (query._id) {
       query._id = new ObjectId(query._id);
     }
-    return collection.updateOne(
-      mapQueryParamsToQueryMongo(query),
-      { $inc: mapAnyToMongoObject(data) },
-      { upsert: false, session }
-    );
+    return collection.findOneAndUpdate(mapQueryParamsToQueryMongo(query), change, {
+      upsert: false,
+      session,
+      returnDocument: "after",
+    });
+  }
+  async update(query: any, data: any): Promise<any> {
+    const changes = mapAnyToMongoObject(data);
+    return changes ? this.findAndChange(query, { $set: changes }) : this.getOne(query);
+  }
+  async incrementOne(query: any, data: any): Promise<any> {
+    return this.findAndChange(query, { $inc: mapAnyToMongoObject(data) });
   }
   async increment(query: any, data: any): Promise<any> {
-    const collection = await this.getCollection();
-    const session = await MongoHelper.getSession();
-    const result = await this.incrementOne(query, data);
-    if (result?.matchedCount === 1) {
-      return collection.findOne(mapQueryParamsToQueryMongo(query), { session });
-    }
-    return null;
+    return this.incrementOne(query, data);
   }
   async deleteOne(query: any): Promise<any> {
     const collection = await this.getCollection();
@@ -253,7 +248,8 @@ export class MongoRepository extends Repository {
     if (query._id) {
       query._id = new ObjectId(query._id);
     }
-    return collection.countDocuments(mapQueryParamsToQueryMongo(query));
+    const session = await MongoHelper.getSession();
+    return collection.countDocuments(mapQueryParamsToQueryMongo(query), { session });
   }
   async aggregate(query: any): Promise<any> {
     const collection = await this.getCollection();

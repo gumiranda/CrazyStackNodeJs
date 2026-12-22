@@ -207,25 +207,15 @@ const updateAppointmentResponse = {
     createdById: { type: "string" },
   },
 };
+// Date, professional and status only change through the request, which owns the booking
 const updateAppointmentBody = {
   type: "object",
+  additionalProperties: false,
   properties: {
     message: { type: "string" },
-    serviceId: idSchema,
-    ownerId: idSchema,
-    clientId: idSchema,
-    requestId: idSchema,
-    clientUserId: idSchema,
-    professionalId: idSchema,
-    createdForId: idSchema,
-    endDate: { type: "string" },
-    initDate: { type: "string" },
-    haveDelivery: { type: "boolean" },
-    haveRecurrence: { type: "boolean" },
-    haveFidelity: { type: "boolean" },
-    haveRide: { type: "boolean" },
-    type: { type: "string" },
-    status: { type: "integer" },
+    read: { type: "boolean" },
+    push: { type: "boolean" },
+    email: { type: "boolean" },
   },
 };
 export const updateAppointmentSchema = {

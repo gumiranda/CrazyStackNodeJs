@@ -1,8 +1,10 @@
-import { makeDatabaseInstance } from "@/application/infra";
+import { makeDatabaseInstance, runInTransaction } from "@/application/infra";
+import { makeValidateAvailableTimesFactory } from "@/slices/appointment/useCases";
 import { AppointmentRepository } from "@/slices/appointment/repositories";
 import { ClientRepository } from "@/slices/client/repositories";
 import { FidelityRepository } from "@/slices/fidelity/repositories";
 import { OrderRepository } from "@/slices/order/repositories";
+import { OwnerRepository } from "@/slices/owner/repositories";
 import { RecurrenceRepository } from "@/slices/recurrence/repositories";
 import { RequestRepository } from "@/slices/request/repositories";
 import { RideRepository } from "@/slices/ride/repositories";
@@ -22,6 +24,9 @@ export const makeUpdateRequestByIdFactory = (): IUpdateRequestById => {
     new RideRepository(makeDatabaseInstance(whiteLabel.database, "ride")),
     new RecurrenceRepository(makeDatabaseInstance(whiteLabel.database, "recurrence")),
     new FidelityRepository(makeDatabaseInstance(whiteLabel.database, "fidelity")),
-    new ClientRepository(makeDatabaseInstance(whiteLabel.database, "client"))
+    new ClientRepository(makeDatabaseInstance(whiteLabel.database, "client")),
+    new OwnerRepository(makeDatabaseInstance(whiteLabel.database, "owner")),
+    makeValidateAvailableTimesFactory(),
+    runInTransaction
   );
 };

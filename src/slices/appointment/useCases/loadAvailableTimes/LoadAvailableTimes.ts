@@ -1,7 +1,7 @@
 import { LoadServiceRepository } from "@/slices/service/repositories";
 import { LoadAvailableTimesRepository } from "@/slices/appointment/repositories";
 import { OwnerAppointmentInfo, QueryAvailableTimes } from "@/slices/appointment/entities";
-import { getArrayTimes, queryDateGenerator } from "@/application/helpers/date";
+import { getArrayTimes, queryDateGenerator, Schedule } from "@/application/helpers/date";
 import { LoadUserRepository } from "@/slices/user/repositories";
 import { LoadOwnerRepository } from "@/slices/owner/repositories";
 
@@ -12,15 +12,33 @@ export type LoadAvailableTimesSignature = (
   userRepository: LoadUserRepository,
   ownerRepository: LoadOwnerRepository
 ) => LoadAvailableTimes;
-export const loadAvailableTimes: LoadAvailableTimesSignature =
-  (loadAvailableTimesRepository, serviceRepository, userRepository, ownerRepository) =>
-  async (query: QueryAvailableTimes) => {
-    const {
-      date = null,
-      serviceId = null,
-      professionalId = null,
-      ownerId = null,
-    } = query || {};
+export const loadAvailableTimes: LoadAvailableTimesSignature = (
+  loadAvailableTimesRepository,
+  serviceRepository,
+  userRepository,
+  ownerRepository
+) => {
+  const loadBusinessHours = async (
+    ownerId: string
+  ): Promise<OwnerAppointmentInfo | null> => {
+    let user = await userRepository.loadUser({ fields: { ownerId }, options: {} });
+    if (!user?.myOwnerId) {
+      user = await userRepository.loadUser({ fields: { _id: ownerId }, options: {} });
+    }
+    if (!user?.myOwnerId) {
+      return null;
+    }
+    const owner: any = await ownerRepository.loadOwner({
+      fields: { createdById: user.myOwnerId },
+      options: {},
+    });
+    if (!owner?.days1 || !owner?.hourEnd1 || !owner?.hourStart1) {
+      return null;
+    }
+    return owner;
+  };
+  return async (query: QueryAvailableTimes) => {
+    const { date, serviceId, professionalId, ownerId, ignoredRequestId } = query || {};
     if (!date || !serviceId || !professionalId) {
       return null;
     }
@@ -28,97 +46,41 @@ export const loadAvailableTimes: LoadAvailableTimesSignature =
       fields: { _id: serviceId },
       options: {},
     });
-    if (service?.duration) {
-      const {
-        dayOfWeekFound = null,
-        endDay = null,
-        initDay = null,
-        dateQuery = null,
-      } = queryDateGenerator(date) || {};
-      if (!dayOfWeekFound || !endDay || !initDay || !dateQuery) {
-        return null;
-      }
-      const { _id: infoOwner = null, data: appointments = null } =
-        (await loadAvailableTimesRepository.loadAvailableTimes({
-          professionalId,
-          endDay,
-          initDay,
-        })) || {};
-      if (infoOwner && appointments) {
-        //esse é o caso em que existem agendamentos para o profissional no dia
-        return getArrayTimes({
-          infoOwner,
-          appointments,
-          dateQuery: dateQuery as Date,
-          dayOfWeekFound,
-          duration: service?.duration,
-        });
-      }
-      if (ownerId) {
-        const { myOwnerId = null }: any =
-          (await userRepository.loadUser({
-            fields: { ownerId },
-            options: {},
-          })) || {};
-        let _id = myOwnerId;
-        if (_id === null) {
-          const res: any =
-            (await userRepository.loadUser({
-              fields: { _id: ownerId },
-              options: {},
-            })) || {};
-          _id = res?.myOwnerId;
-        }
-        if (_id) {
-          const {
-            hourEnd1 = null,
-            hourLunchEnd1 = null,
-            hourLunchStart1 = null,
-            hourStart1 = null,
-            hourEnd2 = null,
-            hourLunchEnd2 = null,
-            hourLunchStart2 = null,
-            hourStart2 = null,
-            days1 = null,
-            days2 = null,
-            hourEnd3 = null,
-            hourLunchEnd3 = null,
-            hourLunchStart3 = null,
-            hourStart3 = null,
-            days3 = null,
-          }: any = (await ownerRepository.loadOwner({
-            fields: { createdById: _id },
-            options: {},
-          })) || {};
-          if (!days1 || !hourEnd1 || !hourStart1) {
-            return null;
-          }
-          const infoOwnerAux: OwnerAppointmentInfo = {
-            hourEnd1,
-            hourLunchEnd1,
-            hourLunchStart1,
-            hourStart1,
-            hourEnd2,
-            hourLunchEnd2,
-            hourLunchStart2,
-            hourStart2,
-            days1,
-            days2,
-            hourEnd3,
-            hourLunchEnd3,
-            hourLunchStart3,
-            hourStart3,
-            days3,
-          };
-          return getArrayTimes({
-            infoOwner: infoOwnerAux,
-            appointments: [],
-            dateQuery: dateQuery as Date,
-            dayOfWeekFound,
-            duration: service?.duration,
-          });
-        }
-      }
+    if (!service?.duration) {
+      return null;
     }
-    return null;
+    const { dayOfWeekFound, endDay, initDay, dateQuery } = queryDateGenerator(date) || {};
+    if (!dayOfWeekFound || !endDay || !initDay || !dateQuery) {
+      return null;
+    }
+    const booked = await loadAvailableTimesRepository.loadAvailableTimes({
+      professionalId,
+      endDay,
+      initDay,
+      ...(ignoredRequestId ? { ignoredRequestId } : {}),
+    });
+    const infoOwner = booked?._id ?? (ownerId ? await loadBusinessHours(ownerId) : null);
+    if (!infoOwner) {
+      return null;
+    }
+    return getArrayTimes({
+      infoOwner,
+      appointments: mergeOverlapping(booked?.data ?? []),
+      dateQuery: dateQuery as Date,
+      dayOfWeekFound,
+      duration: service.duration,
+    });
   };
+};
+/** getArrayTimes offers the gap after each appointment: one inside another must not open it. */
+const mergeOverlapping = (appointments: Schedule[]): Schedule[] =>
+  appointments.reduce((merged: Schedule[], { initDate, endDate }) => {
+    const last = merged[merged.length - 1];
+    if (!last || new Date(initDate) >= new Date(last.endDate)) {
+      return [...merged, { initDate, endDate }];
+    }
+    if (new Date(endDate) > new Date(last.endDate)) {
+      last.endDate = endDate;
+    }
+    return merged;
+  }, []);

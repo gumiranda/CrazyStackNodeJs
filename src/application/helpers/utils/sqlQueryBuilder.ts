@@ -39,6 +39,11 @@ export class SQLQueryBuilder {
     return this;
   }
 
+  leftJoin({ table, on }: any) {
+    this.steps.push(`LEFT JOIN "${table}" ON ${on}`);
+    return this;
+  }
+
   project(fields: any) {
     this.steps.push(`SELECT ${fields} FROM "${this.tableName}"`);
     return this;

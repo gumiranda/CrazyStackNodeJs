@@ -3,21 +3,37 @@ import { Query } from "@/application/types";
 import { LoadAvailableTimesRepository, LoadInvoiceRepository } from "../../contracts";
 import {
   AvailableTimesModelRepository,
+  BUSINESS_HOURS_FIELDS,
+  OwnerAppointmentInfo,
   QueryAvailableTimesRepository,
 } from "@/slices/appointment/entities";
 import { SQLQueryBuilder } from "@/application/helpers/utils";
 import { PostgresRepository } from "@/application/infra/database/postgres/repository/pg-repository";
-import { subHours } from "@/application/helpers";
-import { env } from "@/application/infra";
+
+const INVOICE_SCOPE_FIELDS = ["ownerId", "professionalId", "createdById"];
 
 export class AppointmentAggregatePgRepository
   implements LoadAvailableTimesRepository, LoadInvoiceRepository
 {
   constructor(private readonly repository: PostgresRepository) {}
   async loadInvoice(query: Query): Promise<any> {
-    if (!query?.fields?.initDate || !query?.fields?.endDate) {
+    const { initDate, endDate, ...fields } = query?.fields ?? {};
+    if (!initDate || !endDate) {
       return null;
     }
+    const scope = INVOICE_SCOPE_FIELDS.filter((field) => fields[field]);
+    const values = [
+      new Date(initDate),
+      new Date(endDate),
+      ...scope.map((field) => fields[field]),
+    ];
+    const conditions = [
+      `"appointment"."initDate" >= $1`,
+      `"appointment"."initDate" <= $2`,
+      `"appointment"."cancelled" = false`,
+      `"appointment"."active" = true`,
+      ...scope.map((field, index) => `"appointment"."${field}" = $${index + 3}`),
+    ];
     const subQuery = new SQLQueryBuilder("appointment")
       .project(
         `"appointment"."_id",
@@ -30,27 +46,23 @@ export class AppointmentAggregatePgRepository
         table: "service",
         on: '"appointment"."serviceId" = "service"."_id"',
       })
-      .match(`"appointment"."initDate" >= $1 AND "appointment"."endDate" <= $2`)
+      .match(conditions.join(" AND "))
       .group({
         _id: '"appointment"."_id", "appointment"."initDate", "appointment"."endDate", "appointment"."serviceId"',
       })
-      .addValue(query.fields.initDate)
-      .addValue(query.fields.endDate)
       .build();
-    const queryBuilded = new SQLQueryBuilder("appointment")
+    const total = new SQLQueryBuilder("appointment")
       .projectSubQuery(
         'SUM(subquery."total_price") as "grand_total"',
         subQuery.text,
         "subquery"
       )
-      .addValue(query.fields.initDate)
-      .addValue(query.fields.endDate)
       .build();
-    const [total, result] = await Promise.all([
-      this.repository.aggregate(queryBuilded),
-      this.repository.aggregate(subQuery),
+    const [totals, appointments] = await Promise.all([
+      this.repository.aggregate({ text: total.text, values }),
+      this.repository.aggregate({ text: subQuery.text, values }),
     ]);
-    return { appointments: result, total: total?.[0]?.grand_total ?? 0 };
+    return { appointments, total: totals?.[0]?.grand_total ?? 0 };
   }
   async loadAvailableTimes(
     query: QueryAvailableTimesRepository
@@ -58,42 +70,48 @@ export class AppointmentAggregatePgRepository
     if (!query?.professionalId || !query?.initDay || !query?.endDay) {
       return null;
     }
-    const builder = new SQLQueryBuilder("appointment");
-    const queryBuilded = builder
-      .project("*")
-      .join({
-        table: "users",
-        on: '"appointment"."professionalId" = "users"._id',
-      })
-      .join({
-        table: "owner",
-        on: '"users"."ownerId" = "owner"._id',
-      })
-      .match(
-        `"professionalId" = $1 AND "initDate" <= $2 AND "initDate" >= $3 AND "endDate" <= $4 AND "endDate" >= $5 AND "appointment".cancelled = false AND "appointment".active = true`
+    const { professionalId, initDay, endDay, ignoredRequestId } = query;
+    const ownerHours = BUSINESS_HOURS_FIELDS.map((field) => `"owner"."${field}"`);
+    const { text } = new SQLQueryBuilder("appointment")
+      .project(
+        `"appointment"."initDate", "appointment"."endDate", ${ownerHours.join(", ")}`
       )
-      .addValue(query.professionalId)
-      .addValue(query.endDay)
-      .addValue(query.initDay)
-      .addValue(query.endDay)
-      .addValue(query.initDay)
+      .leftJoin({
+        table: "users",
+        on: '"appointment"."professionalId" = "users"."_id"',
+      })
+      .leftJoin({ table: "owner", on: '"users"."ownerId" = "owner"."_id"' })
+      .match(
+        [
+          `"appointment"."professionalId" = $1`,
+          `"appointment"."initDate" < $2`,
+          `"appointment"."endDate" > $3`,
+          `"appointment"."cancelled" = false`,
+          `"appointment"."active" = true`,
+          ...(ignoredRequestId ? [`"appointment"."requestId" <> $4`] : []),
+        ].join(" AND ")
+      )
       .sort({ initDate: 1 })
       .build();
-    const result = await this.repository.aggregate(queryBuilded);
-    if (result?.[0]?._id) {
-      const appointments = result?.map?.((item: any) => ({
-        ...item,
-        initDate: handleTimezone(item.initDate),
-        endDate: handleTimezone(item.endDate),
-      }));
-      return { _id: appointments?.[0], data: appointments };
+    const appointments = await this.repository.aggregate({
+      text,
+      values: [
+        professionalId,
+        new Date(endDay),
+        new Date(initDay),
+        ...(ignoredRequestId ? [ignoredRequestId] : []),
+      ],
+    });
+    if (!appointments?.length) {
+      return null;
     }
-    return null;
+    const [{ initDate: _initDate, endDate: _endDate, ...hours }] = appointments;
+    return {
+      _id: hours.days1 ? (hours as OwnerAppointmentInfo) : null,
+      data: appointments.map(({ initDate, endDate }: any) => ({
+        initDate: initDate.toISOString(),
+        endDate: endDate.toISOString(),
+      })),
+    };
   }
 }
-const handleTimezone = (date: any) => {
-  if (env.FUSORARIOBR === "production") {
-    return subHours(date, 3).toISOString();
-  }
-  return date.toISOString();
-};

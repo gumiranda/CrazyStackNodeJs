@@ -1,4 +1,11 @@
-import { ForbiddenError, UnauthorizedError, ServerError } from "@/application/errors";
+import {
+  AccessDeniedError,
+  ConflictError,
+  ForbiddenError,
+  InvalidParamError,
+  ServerError,
+  UnauthorizedError,
+} from "@/application/errors";
 export type HttpResponse<T = any> = { statusCode: number; data: T };
 export type HttpRequest<T = any> = {
   body?: T;
@@ -23,7 +30,32 @@ export const forbidden = (error: any): HttpResponse<Error> => ({
   statusCode: 403,
   data: new ForbiddenError(error),
 });
+export const conflict = (error: any): HttpResponse<Error> => ({
+  statusCode: 409,
+  data: error,
+});
 export const serverError = (error: any): HttpResponse<Error> => ({
   statusCode: 500,
   data: new ServerError(error),
 });
+
+const INVALID_TEXT_REPRESENTATION = "22P02";
+const isMalformedId = (error: any) =>
+  error?.name === "BSONError" || error?.code === INVALID_TEXT_REPRESENTATION;
+
+/** Domain errors keep their meaning; anything unexpected becomes a generic 500. */
+export const errorResponse = (error: any): HttpResponse<any> => {
+  if (error instanceof InvalidParamError) {
+    return badRequest([error]);
+  }
+  if (isMalformedId(error)) {
+    return badRequest([new InvalidParamError("id")]);
+  }
+  if (error instanceof AccessDeniedError) {
+    return forbidden(error);
+  }
+  if (error instanceof ConflictError) {
+    return conflict(error);
+  }
+  return serverError(error);
+};

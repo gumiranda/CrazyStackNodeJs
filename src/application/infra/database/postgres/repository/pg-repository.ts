@@ -1,6 +1,6 @@
 /* eslint-disable prefer-const */
 import { subHours } from "date-fns";
-import { InvalidParamError } from "@/application/errors";
+import { ConflictError, InvalidParamError } from "@/application/errors";
 import { Repository } from "@/application/infra/contracts";
 import { connect } from "@/application/infra/database/postgres/databaseConfig";
 
@@ -16,6 +16,7 @@ const SQL_OPERATORS: Record<string, string> = {
 };
 const TEXT_SEARCH_FIELDS = ["name"];
 const UNIQUE_VIOLATION = "23505";
+const EXCLUSION_VIOLATION = "23P01";
 /** Columns that exist but can never be used to filter or sort. */
 const UNSEARCHABLE_COLUMNS = ["password"];
 
@@ -79,8 +80,19 @@ export class PostgresRepository extends Repository {
     return `"${this.tableName}".${this.column(columns, name)}`;
   }
   private toColumnValue(columns: Map<string, string>, name: string, value: any): any {
-    const isJson = ["json", "jsonb"].includes(columns.get(name) as string);
-    return isJson && value !== null ? JSON.stringify(value) : value;
+    const type = columns.get(name) as string;
+    if (["json", "jsonb"].includes(type) && value !== null) {
+      return JSON.stringify(value);
+    }
+    // PostgreSQL drops the offset of a text sent to a TIMESTAMP: send the instant instead.
+    if (type?.startsWith("timestamp") && typeof value === "string") {
+      const date = new Date(value);
+      if (isNaN(date.getTime())) {
+        throw new InvalidParamError(name);
+      }
+      return date;
+    }
+    return value;
   }
   private async buildWhereClause(query: any, client: any, firstParam = 1): Promise<Where> {
     const columns = await this.getColumns(client);
@@ -123,18 +135,22 @@ export class PostgresRepository extends Repository {
               conditions.push(`${name} = ANY(${param(operand)})`);
             } else if (SQL_OPERATORS[mongoOperator]) {
               conditions.push(
-                `${name} ${SQL_OPERATORS[mongoOperator]} ${param(operand)}`
+                `${name} ${SQL_OPERATORS[mongoOperator]} ${param(
+                  this.toColumnValue(columns, key, operand)
+                )}`
               );
             } else {
               throw new InvalidParamError(key);
             }
           }
         } else if (hasPeriod && key === "initDate") {
-          conditions.push(`${name} >= ${param(value)}`);
+          conditions.push(`${name} >= ${param(this.toColumnValue(columns, key, value))}`);
         } else if (hasPeriod && key === "endDate") {
           // Same rule as mapQueryParamsToQueryMongo: the period filters by initDate
           const initDate = this.searchableColumn(columns, "initDate");
-          conditions.push(`${initDate} <= ${param(value)}`);
+          conditions.push(
+            `${initDate} <= ${param(this.toColumnValue(columns, key, value))}`
+          );
         } else if (isArray) {
           const items = Array.isArray(value) ? value : String(value).split(",");
           conditions.push(`${name} && ${param(items)}`);
@@ -185,8 +201,15 @@ export class PostgresRepository extends Repository {
       );
       const placeholders = values.map((_, i) => `$${i + 1}`).join(", ");
       const query = `INSERT INTO "${this.tableName}" (${names}) VALUES (${placeholders}) RETURNING *`;
-      const result = await client.query(query, values);
-      return result.rows[0];
+      try {
+        const result = await client.query(query, values);
+        return result.rows[0];
+      } catch (error: any) {
+        if ([UNIQUE_VIOLATION, EXCLUSION_VIOLATION].includes(error?.code)) {
+          throw new ConflictError();
+        }
+        throw error;
+      }
     });
   }
   async updateOne(query: any, data: any): Promise<any> {
@@ -244,7 +267,7 @@ export class PostgresRepository extends Repository {
       try {
         return await this.insertOne({ ...query, ...data, [keyToPush]: [valueToPush] });
       } catch (error: any) {
-        if (error?.code === UNIQUE_VIOLATION) {
+        if (error instanceof ConflictError) {
           return null;
         }
         throw error;

@@ -3,6 +3,8 @@ import {
   LoadAppointmentRepository,
   UpdateAppointmentRepository,
 } from "@/slices/appointment/repositories";
+import { ConflictError, SlotTakenError } from "@/application/errors";
+import { AppointmentData } from "@/slices/appointment/entities";
 import { AbstractHandler } from "../contracts";
 
 export class AppointmentHandler extends AbstractHandler {
@@ -15,7 +17,7 @@ export class AppointmentHandler extends AbstractHandler {
   }
   override async handle(request: any): Promise<any> {
     if (request?.status === 1 || request?.status === 7) {
-      const appointmentCreated = await this.appointmentRepository.addAppointment({
+      const appointmentCreated = await this.addAppointment({
         requestId: request?._id,
         name: "agendamentoCriado",
         message: request?.message,
@@ -49,22 +51,23 @@ export class AppointmentHandler extends AbstractHandler {
       request?.status === 3
     ) {
       const appointmentFound = await this.appointmentRepository.loadAppointment({
-        fields: { _id: request?._id },
+        fields: { requestId: request?._id, active: true },
         options: {},
       });
       if (appointmentFound?._id) {
         const appointmentUpdated = await this.appointmentRepository.updateAppointment(
           {
             fields: { _id: appointmentFound?._id },
+            options: {},
           },
           {
-            ...appointmentFound,
+            status: request?.status,
             cancelledAt: new Date(),
             updatedAt: new Date(),
             cancelled: true,
             active: false,
-            cancelledBy: request?.createdById,
-          }
+            cancelledById: request?.updatedById,
+          } as AppointmentData
         );
         if (!appointmentUpdated) {
           throw new Error("Não foi possível cancelar o agendamento");
@@ -72,5 +75,13 @@ export class AppointmentHandler extends AbstractHandler {
       }
     }
     return super.handle(request);
+  }
+  /** The database refuses a second active appointment on the same slot. */
+  private async addAppointment(appointment: AppointmentData) {
+    try {
+      return await this.appointmentRepository.addAppointment(appointment);
+    } catch (error) {
+      throw error instanceof ConflictError ? new SlotTakenError() : error;
+    }
   }
 }

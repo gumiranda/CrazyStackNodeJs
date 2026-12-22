@@ -8,6 +8,8 @@ import {
   UpdateAppointmentRepository,
 } from "./contracts";
 import { Query } from "@/application/types";
+import { whiteLabel } from "@/application/infra/config/whiteLabel";
+import { bookedSlots } from "./bookedSlots";
 
 export class AppointmentRepository
   implements
@@ -20,7 +22,12 @@ export class AppointmentRepository
   constructor(private readonly repository: Repository) {}
 
   async addAppointment(appointment: AppointmentData): Promise<AppointmentData | null> {
-    return this.repository.add(appointment);
+    const { active, initDate, endDate } = appointment ?? {};
+    return this.repository.add(
+      active && whiteLabel.database === "mongodb"
+        ? { ...appointment, slots: bookedSlots(initDate, endDate) }
+        : appointment
+    );
   }
   async deleteAppointment(query: Query): Promise<AppointmentData | null> {
     return this.repository.deleteOne(query?.fields);

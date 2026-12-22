@@ -1,12 +1,12 @@
-import { HttpRequest, HttpResponse, serverError } from "@/application/helpers";
+import { HttpRequest, HttpResponse, errorResponse } from "@/application/helpers";
 
 export abstract class Controller {
   abstract execute(httpRequest: HttpRequest): Promise<HttpResponse>;
   async handle(httpRequest: HttpRequest): Promise<HttpResponse> {
     try {
-      return this.execute(httpRequest);
+      return await this.execute(httpRequest);
     } catch (error) {
-      return serverError(error);
+      return errorResponse(error);
     }
   }
 }

@@ -1,3 +1,3 @@
 export interface LogRepository {
-  logError(domain: string, stack: string): Promise<void>;
+  logError(domain: string, error: any): Promise<void>;
 }

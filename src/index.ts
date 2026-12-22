@@ -1,6 +1,6 @@
 /* eslint-disable @typescript-eslint/no-var-requires */
 import "./application/infra/config/module-alias";
-import { env, routes, MongoHelper } from "@/application/infra";
+import { env, routes, MongoHelper, ensureMongoIndexes } from "@/application/infra";
 import Fastify, { FastifyInstance } from "fastify";
 import cors from "@fastify/cors";
 import websocket from "@fastify/websocket";
@@ -22,6 +22,12 @@ export const makeFastifyInstance = async (externalMongoClient: any) => {
   const fastify: FastifyInstance = Fastify({ logger: true });
   try {
     const client = externalMongoClient ?? (await MongoHelper.connect(env.mongoUri));
+    if (env.database === "mongodb") {
+      if (env.environment === "production" && !(await MongoHelper.supportsTransactions())) {
+        throw new Error("MongoDB must be a replica set: bookings and payments need it");
+      }
+      await ensureMongoIndexes();
+    }
     await fastify.register(require("@fastify/multipart"), {
       limits: {
         fieldNameSize: 250,

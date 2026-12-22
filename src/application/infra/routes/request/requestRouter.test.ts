@@ -48,7 +48,7 @@ describe("Route api/request", () => {
   beforeAll(async () => {
     const client = await MongoHelper.connect(process.env.MONGO_URL as string);
     fastify = await makeFastifyInstance(client);
-    await fastify.listen({ port: 3000, host: "0.0.0.0" });
+    await fastify.listen({ port: 0, host: "0.0.0.0" });
   });
   afterAll(async () => {
     await fastify.close();

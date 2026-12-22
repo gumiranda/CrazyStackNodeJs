@@ -21,7 +21,7 @@ export type AppointmentData = {
   initDate?: Date;
   endDate?: Date;
   cancelledAt?: Date | null;
-  cancelledBy?: string;
+  cancelledById?: string;
   serviceName?: string;
   professionalName?: string;
   clientName?: string;
@@ -55,7 +55,7 @@ export class AppointmentEntity {
   initDate?: Date;
   endDate?: Date;
   cancelledAt?: Date | null;
-  cancelledBy?: string;
+  cancelledById?: string;
   serviceName?: string;
   professionalName?: string;
   clientName?: string;
@@ -81,7 +81,7 @@ export class AppointmentEntity {
     this.initDate = data.initDate;
     this.endDate = data.endDate;
     this.cancelledAt = data.cancelledAt;
-    this.cancelledBy = data.cancelledBy;
+    this.cancelledById = data.cancelledById;
     this.serviceName = data.serviceName;
     this.professionalName = data.professionalName;
     this.clientName = data.clientName;
@@ -105,20 +105,30 @@ export type OwnerAppointmentInfo = {
   days2?: any;
   days3?: any;
 };
+export const BUSINESS_HOURS_FIELDS = [1, 2, 3].flatMap((shift) => [
+  `days${shift}`,
+  `hourStart${shift}`,
+  `hourEnd${shift}`,
+  `hourLunchStart${shift}`,
+  `hourLunchEnd${shift}`,
+]);
 export type AvailableTimesModelRepository = {
-  _id: OwnerAppointmentInfo;
+  _id: OwnerAppointmentInfo | null;
   data: Array<any>;
 };
 export type QueryAvailableTimesRepository = {
   professionalId: string | undefined;
   endDay: string | undefined;
   initDay: string | undefined;
+  ignoredRequestId?: string;
 };
 export type QueryAvailableTimes = {
   professionalId: string | null;
-  date: string | null;
+  date?: string | null;
   serviceId: string | null;
   ownerId: string | null;
+  /** The request being rescheduled: its own appointment does not block the new time. */
+  ignoredRequestId?: string;
 };
 export type QueryVerifyAvailableTimes = QueryAvailableTimes & {
   initDate: Date | string | null;

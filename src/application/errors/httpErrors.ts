@@ -42,6 +42,19 @@ export class EmailInUseError extends Error {
     this.name = "EmailInUseError";
   }
 }
+/** The write lost to one already stored (duplicate, taken slot, concurrent change). */
+export class ConflictError extends Error {
+  constructor(message = "Conflict") {
+    super(message);
+    this.name = "ConflictError";
+  }
+}
+export class SlotTakenError extends ConflictError {
+  constructor() {
+    super("Horário indisponível");
+    this.name = "SlotTakenError";
+  }
+}
 export class AccessDeniedError extends Error {
   constructor() {
     super("Access denied");

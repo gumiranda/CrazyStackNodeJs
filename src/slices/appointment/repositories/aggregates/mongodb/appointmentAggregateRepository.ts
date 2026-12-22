@@ -1,6 +1,7 @@
 import { LoadAvailableTimesRepository, LoadInvoiceRepository } from "../../contracts";
 import {
   AvailableTimesModelRepository,
+  BUSINESS_HOURS_FIELDS,
   QueryAvailableTimesRepository,
 } from "../../../entities";
 import { QueryBuilder } from "@/application/helpers";
@@ -19,11 +20,10 @@ export class AppointmentAggregateRepository
     const queryBuilded = new QueryBuilder()
       .match(
         mapQueryParamsToQueryMongo({
-          initDate: { $gte: query?.fields?.initDate },
-          endDate: { $lte: query?.fields?.endDate },
+          // initDate + endDate become the period of the appointment's initDate
+          ...query.fields,
           cancelled: false,
           active: true,
-          ...query?.fields,
         })
       )
       .lookup({
@@ -47,20 +47,25 @@ export class AppointmentAggregateRepository
     const queryBuilded = new QueryBuilder()
       .match({
         professionalId: new ObjectId(query.professionalId),
-        initDate: { $lte: query?.endDay, $gte: query?.initDay },
-        endDate: { $lte: query?.endDay, $gte: query?.initDay },
+        ...(query.ignoredRequestId
+          ? { requestId: { $ne: new ObjectId(query.ignoredRequestId) } }
+          : {}),
         cancelled: false,
         active: true,
+        // The dates may be stored as text: compare instants, and take whatever touches the day
+        $expr: {
+          $and: [
+            { $lt: [toDate("$initDate"), new Date(query.endDay)] },
+            { $gt: [toDate("$endDate"), new Date(query.initDay)] },
+          ],
+        },
       })
-      .sort({ initDate: 1 })
       .lookup({
-        from: "user",
+        from: "users",
         localField: "professionalId",
         foreignField: "_id",
         as: "professionalDetails",
       })
-      .project({ initDate: 1, endDate: 1, professionalDetails: { ownerId: 1 } })
-      .unwind({ path: "$professionalDetails" })
       .lookup({
         from: "owner",
         localField: "professionalDetails.ownerId",
@@ -68,34 +73,26 @@ export class AppointmentAggregateRepository
         as: "owner",
       })
       .project({
-        initDate: 1,
-        endDate: 1,
-        owner: {
-          days1: 1,
-          hourStart1: 1,
-          hourEnd1: 1,
-          hourLunchEnd1: 1,
-          hourLunchStart1: 1,
-          days2: 1,
-          hourStart2: 1,
-          hourEnd2: 1,
-          hourLunchEnd2: 1,
-          hourLunchStart2: 1,
-          days3: 1,
-          hourStart3: 1,
-          hourEnd3: 1,
-          hourLunchEnd3: 1,
-          hourLunchStart3: 1,
-        },
+        initDate: isoDate("$initDate"),
+        endDate: isoDate("$endDate"),
+        owner: OWNER_HOURS,
       })
-      .unwind({ path: "$owner" })
-      .group({ _id: "$owner", data: { $push: "$$ROOT" } })
-      .project({ _id: 1, data: { initDate: 1, endDate: 1 } })
+      // An appointment never disappears because its professional has no owner record
+      .unwind({ path: "$owner", preserveNullAndEmptyArrays: true })
+      .sort({ initDate: 1 })
       .build();
     const appointments = await this.repository.aggregate(queryBuilded);
-    if (appointments?.length > 0 && appointments?.[0]?._id && appointments?.[0]?.data) {
-      return { _id: appointments?.[0]?._id, data: appointments?.[0]?.data };
+    if (!appointments?.length) {
+      return null;
     }
-    return null;
+    return {
+      _id: appointments[0].owner ?? null,
+      data: appointments.map(({ initDate, endDate }: any) => ({ initDate, endDate })),
+    };
   }
 }
+const toDate = (field: string) => ({ $toDate: field });
+const isoDate = (field: string) => ({
+  $dateToString: { date: toDate(field), format: "%Y-%m-%dT%H:%M:%S.%LZ" },
+});
+const OWNER_HOURS = Object.fromEntries(BUSINESS_HOURS_FIELDS.map((field) => [field, 1]));
