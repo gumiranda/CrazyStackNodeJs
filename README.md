@@ -29,7 +29,7 @@ Este projeto utiliza as seguintes tecnologias:
 
 ## Requisitos ✅
 
-- Node.js v18+
+- Node.js v20+
 - MongoDB
 - Redis
 - Kafka ou RabbitMQ
@@ -68,65 +68,48 @@ Este projeto utiliza as seguintes tecnologias:
 
 ## Configuração ⚙️
 
-Crie um arquivo `.env` na raiz do projeto e defina as variáveis de ambiente necessárias. Aqui está um exemplo de configuração:
+Copie o exemplo e preencha os valores. Cada variável está explicada no próprio arquivo:
 
-```env
-NODE_ENV = production;
-JWT_SECRET = SEUS_BAGULHO;
-JWT_REFRESH_SECRET = SEUS_BAGULHO;
-PORT = 3000
-REDIS_PORT = 6379;
-REDIS_URL = SEUS_BAGULHO;
-REDIS_PASSWORD = SEUS_BAGULHO;
-GOOGLE_MAPS_API_KEY = SEUS_BAGULHO;
-WOOVI_KEY = "SEUS_BAGULHO";
-WOOVI_WEBHOOK_SECRET = "SEUS_BAGULHO";
-FUSORARIOBR = "inactive"; //mudar pra production se rodar local 
-DATABASE = "mongodb"; // postgres or mongodb
-CLOUDFLARE_R2_ACCESS_KEY_ID = SEUS_BAGULHO;
-CLOUDFLARE_R2_ACCOUNT_ID = SEUS_BAGULHO;
-CLOUDFLARE_R2_BUCKET_NAME = SEUS_BAGULHO;
-CLOUDFLARE_R2_SECRET_ACCESS_KEY = SEUS_BAGULHO;
-RABBITMQ_URL = SEUS_BAGULHO;
-MESSAGE_BROKER = rabbitmq;
-MONGO_URL_PROD = "SEUS_BAGULHO";
-RESEND_API_KEY = SEUS_BAGULHO;
-EMAIL_PROVIDER = resend;
-
-MONGO_URL = "SEUS_BAGULHO";
-
-PGHOST = "SEUS_BAGULHO";
-PGDATABASE = "SEUS_BAGULHO";
-PGUSER = "SEUS_BAGULHO";
-PGPASSWORD = "SEUS_BAGULHO";
-ENDPOINT_ID = "SEUS_BAGULHO";
-PGPORT = 5432;
-
-KAFKAJS_NO_PARTITIONER_WARNING = 1;
-KAFKA_USERNAME = SEUS_BAGULHO;
-KAFKA_PASSWORD = SEUS_BAGULHO;
-KAFKA_HOST = SEUS_BAGULHO;
-KAFKA_CLIENT_ID = SEUS_BAGULHO;
-PAGARME_KEY = SEUS_BAGULHO;
-
+```bash
+cp .env-example .env                   # MongoDB (padrão)
+cp .env-exemplo-postgres-rabbit .env   # PostgreSQL
 ```
 
+Com `NODE_ENV=production` a API não sobe se faltar uma variável obrigatória, se um segredo ainda for o do exemplo ou se os dois segredos JWT forem iguais.
+
+- **MongoDB**: precisa ser *replica set* (o Atlas já é), porque agendamentos, pagamentos e cadastro usam transações. Os índices são criados quando a API sobe. Se os dados antigos violarem um índice único, a API sobe, avisa no log qual índice faltou e o banco continua sem essa proteção até os dados serem corrigidos.
+- **PostgreSQL**: em um banco novo rode o `scripts.sql` inteiro. Em um banco que já existe rode só o bloco `INTEGRIDADE`, no fim do arquivo; ele pode ser repetido.
+- **RabbitMQ / Kafka**: a API cria as filas e os tópicos. Uma mensagem que falha 5 vezes vai para `<fila>.dead`. O cadastro funciona com o broker fora do ar: os eventos ficam em `outbox` e são entregues quando ele volta.
+- **Redis**: opcional, é só cache.
 
 ## Comandos Disponíveis 🖥️
 
 - `yarn start`: Inicia a API em produção.
 - `yarn build`: Remove a pasta `dist` e compila o TypeScript.
 - `yarn test`: Executa os testes com o Jest.
+- `yarn lint`: Verifica o código com o ESLint.
+- `yarn typecheck`: Verifica os tipos sem compilar.
 - `yarn format`: Formata o código utilizando Prettier.
 - `yarn generate`: Executa o Plop para gerar componentes ou rotas automaticamente.
 
 ## Scripts de Teste 🧪
 
-- `yarn test:db`: Testa a integração com o banco de dados.
-- `yarn test:all`: Executa todos os testes.
-- `yarn test:spec`: Testa arquivos específicos.
-- `yarn test:t`: Testes personalizados.
-- `yarn test:v`: Testes com output detalhado.
+Nenhum teste lê o seu `.env`. O Jest baixa e sobe um MongoDB em memória, cada arquivo usa um banco próprio, e a suíte para se o endereço não for o desse banco.
+
+- `yarn test:spec`: testes unitários (`*.spec.ts`).
+- `yarn test:db`: repositórios com MongoDB (`*.specdb.ts`).
+- `yarn test:t`: rotas com MongoDB (`*.test.ts`), incluindo os cenários de aceite em `routes/acceptance`.
+- `yarn test:all`: os três acima.
+- `yarn test:v`: testes com output detalhado.
+
+Com serviços reais e descartáveis (precisa do Docker):
+
+```bash
+docker compose -f docker-compose.test.yml up -d --wait
+yarn test:external   # RabbitMQ, Kafka e Redis: queda, retorno, reentrega e dead-letter
+yarn test:postgres   # os mesmos cenários de aceite, em PostgreSQL
+docker compose -f docker-compose.test.yml down
+```
 
 
 # Deploy da sua PRÓPRIA API Node.js
@@ -142,7 +125,7 @@ PAGARME_KEY = SEUS_BAGULHO;
   ```bash
   yarn
   ```
-- Crie o arquivo `.env` a partir do arquivo `env.example`
+- Crie o arquivo `.env` a partir do arquivo `.env-example`
 
 ---
 
@@ -158,8 +141,7 @@ PAGARME_KEY = SEUS_BAGULHO;
 - Defina as seguintes variáveis no arquivo `.env`:
   ```bash
   DATABASE=mongodb
-  MONGO_URL=<URL do banco de teste>
-  MONGO_URL_PROD=<URL do banco de produção>
+  MONGO_URL_PROD=<URL do banco>
   ```
 
 ---
@@ -174,20 +156,18 @@ PAGARME_KEY = SEUS_BAGULHO;
   RABBITMQ_URL=<URL do RabbitMQ>
   ```
 
-### 6. Criar Tópicos no RabbitMQ
-- No gerenciador do RabbitMQ, crie os seguintes tópicos:
-  - `newOwner`
-  - `resendEmailVerification`
-  - `updatePosition`
-  - `routeDriverFinished`
-  - `sendEmailVerification`
+### 6. Filas
+- Não é preciso criar nada: a API cria as filas `newOwner`, `sendEmailVerification`, `resendEmailVerification`, `updatePosition` e `routeDriverFinished`, com as de nova tentativa e as `.dead`.
 
 ---
 
 ## Autenticação com JWT
 
 ### 7. Gerar Secret JWT
-- Gere um secret de 64 caracteres em: [JWT Secret Generator](https://jwtsecret.com/generate)
+- Gere dois segredos diferentes, `JWT_SECRET` e `JWT_REFRESH_SECRET`, na sua máquina:
+  ```bash
+  node -e "console.log(require('crypto').randomBytes(48).toString('hex'))"
+  ```
 
 ---
 
@@ -256,7 +236,7 @@ PAGARME_KEY = SEUS_BAGULHO;
 - Crie um novo webhook com o evento de cobrança paga
 - Adicione o `WOOVI_KEY` ao arquivo `.env`
 - Crie a webhook de cobrança paga apontando pra url do fly.io no endpoint `/api/webhooks/add`
-- Atualize o env com a variável `WOOVI_WEBHOOK_SECRET`
+- Atualize o env com a variável `WOOVI_WEBHOOK_SECRET`: o mesmo valor do campo de autorização do webhook. A API recusa eventos sem a assinatura da Woovi ou com outro segredo.
 
 ---
 
@@ -277,6 +257,3 @@ Contribuições são bem-vindas! Se você deseja melhorar este projeto, sinta-se
 ## Licença 📜
 
 Este projeto está licenciado sob a Licença MIT. Consulte o arquivo [LICENSE](./LICENSE) para mais detalhes.
-```
-
-Adicionei emojis para tornar o README mais visualmente atraente e destaquei as bibliotecas e tecnologias utilizadas. Sinta-se à vontade para modificar conforme necessário!

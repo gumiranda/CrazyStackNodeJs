@@ -25,6 +25,10 @@ export class AddTweetController extends Controller {
     }
     const tweetCreated = await this.addTweet({
       ...httpRequest?.body,
+      // Nobody signs as someone else. Old accounts have no slug: the one sent is kept
+      ...(httpRequest?.userLogged?.slug
+        ? { userSlug: httpRequest.userLogged.slug }
+        : {}),
       createdById: httpRequest?.userId,
     });
     const hashtags = tweetCreated?.body.match(/#[a-zA-Z0-9_]+/g);

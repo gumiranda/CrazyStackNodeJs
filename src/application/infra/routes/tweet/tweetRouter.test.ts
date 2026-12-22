@@ -230,11 +230,13 @@ describe("Route api/tweet", () => {
         method: "PATCH",
         url: `/api/tweet/update?_id=${insertedId.toString()}`,
         headers: { authorization: `Bearer ${token}` },
-        body: { userSlug: "new userSlug" },
+        body: { body: "new body", userSlug: "new userSlug" },
       });
       const responseBody = JSON.parse(response.body);
       expect(response.statusCode).toBe(200);
-      expect(responseBody.userSlug).toEqual("new userSlug");
+      expect(responseBody.body).toEqual("new body");
+      // The author never changes
+      expect(responseBody.userSlug).toEqual(tweetBody.userSlug);
     });
     test("Should return 401 for unauthorized access token", async () => {
       const response = await fastify.inject({

@@ -148,6 +148,19 @@ describe("Fields that only the server decides", () => {
       expect(await find(name, { name: "alheio" })).toHaveLength(0);
     }
   });
+  test("nobody should post or like as someone else", async () => {
+    const me = await makePerson("client", { slug: "me" });
+    const tweet = await api(me, "POST", "/tweet/add", { body: "Oi", userSlug: "victim" });
+    expect(tweet).toMatchObject({ status: 200, data: { userSlug: "me" } });
+    const tweetId = tweet.data._id;
+    await api(me, "PATCH", `/tweet/update?_id=${tweetId}`, { userSlug: "victim" });
+    expect(await findById("tweet", tweetId)).toMatchObject({ userSlug: "me" });
+    await api(me, "POST", "/tweetlike/toggleLike", { tweetId, userSlug: "victim" });
+    const [like] = await find("tweetlike", { userSlug: "me" });
+    expect(like).toBeTruthy();
+    await api(me, "PATCH", `/tweetlike/update?_id=${like._id}`, { userSlug: "victim" });
+    expect(await findById("tweetlike", like._id)).toMatchObject({ userSlug: "me" });
+  });
   test("only an admin changes what is global", async () => {
     const admin = await makePerson("admin");
     const salon = await makeSalon();

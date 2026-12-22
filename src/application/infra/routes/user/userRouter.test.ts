@@ -48,7 +48,6 @@ describe("Route api/user", () => {
   });
   beforeEach(async () => {
     userCollection = await MongoHelper.getCollection("users");
-    await userCollection.createIndex({ coord: "2dsphere" });
     await userCollection.deleteMany({});
   });
   describe("POST /api/user/add", () => {

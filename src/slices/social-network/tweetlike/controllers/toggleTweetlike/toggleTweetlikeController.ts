@@ -38,6 +38,9 @@ export class ToggleTweetlikeController extends Controller {
     }
     const tweetlikeCreated = await this.addTweetlike({
       ...httpRequest?.body,
+      ...(httpRequest?.userLogged?.slug
+        ? { userSlug: httpRequest.userLogged.slug }
+        : {}),
       createdById: httpRequest?.userId,
     });
     return ok(tweetlikeCreated);

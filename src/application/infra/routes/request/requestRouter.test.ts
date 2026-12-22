@@ -149,7 +149,10 @@ describe("Route api/request", () => {
       };
       const { insertedId: professionalId } =
         await userCollection.insertOne(professionalToAdd);
-      const { insertedId: clientUserId } = await userCollection.insertOne({ ...userBody });
+      const { insertedId: clientUserId } = await userCollection.insertOne({
+        ...userBody,
+        email: "any_client@mail.com",
+      });
       const clientToAdd = {
         name: "zzzz",
         cpf: null,
