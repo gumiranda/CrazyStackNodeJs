@@ -140,6 +140,7 @@ const updateTweetResponse = {
 };
 const updateTweetBody = {
   type: "object",
+  additionalProperties: false,
   properties: {
     body: { type: "string" },
     image: { type: "string" },

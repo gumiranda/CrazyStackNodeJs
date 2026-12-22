@@ -14,9 +14,9 @@ export const loadSubscription: LoadSubscriptionSignature =
     paymentProvider: PaymentGateway
   ) =>
   async (query: Query) => {
-    const { subscription } = await paymentProvider.getSubscription(
-      query?.fields?.globalID
-    );
-    if (!subscription) return null;
-    return loadSubscriptionRepository.loadSubscription(query);
+    // The gateway knows nothing about our users: check the owner before calling it.
+    const stored = await loadSubscriptionRepository.loadSubscription(query);
+    if (!stored?.globalID) return null;
+    const response = await paymentProvider.getSubscription(stored.globalID);
+    return response?.subscription ? stored : null;
   };

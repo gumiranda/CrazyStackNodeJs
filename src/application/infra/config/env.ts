@@ -1,87 +1,135 @@
 import { z } from "zod";
 
+/** Key that Woovi publishes to verify `x-webhook-signature` in production. It is public. */
+const WOOVI_PUBLIC_KEY =
+  "LS0tLS1CRUdJTiBQVUJMSUMgS0VZLS0tLS0KTUlHZk1BMEdDU3FHU0liM0RRRUJBUVVBQTRHTkFEQ0JpUUtCZ1FDLytOdElranpldnZxRCtJM01NdjNiTFhEdApwdnhCalk0QnNSclNkY2EzcnRBd01jUllZdnhTbmQ3amFnVkxwY3RNaU94UU84aWVVQ0tMU1dIcHNNQWpPL3paCldNS2Jxb0c4TU5waS91M2ZwNnp6MG1jSENPU3FZc1BVVUcxOWJ1VzhiaXM1WloySVpnQk9iV1NwVHZKMGNuajYKSEtCQUE4MkpsbitsR3dTMU13SURBUUFCCi0tLS0tRU5EIFBVQkxJQyBLRVktLS0tLQo=";
+
 export const envSchema = z.object({
   mongoUri: z
     .string()
-    .url({ message: "MONGO_URL inválida" })
+    .url({ message: "MONGO_URL_PROD inválida" })
     .default("mongodb://127.0.0.1:56328"),
   jwtSecret: z.string().default("secret"),
-  jwtRefreshSecret: z.string().default("secret"),
-  redisPort: z.coerce.number().optional().default(40043),
-  redisUrl: z.string().optional().default("us1-redis-example-40000.upstash.io"),
+  jwtRefreshSecret: z.string().default("secret-refresh"),
+  appUrl: z.string().url({ message: "APP_URL inválida" }).default("http://localhost:3000"),
+  resendApiKey: z.string().optional(),
+  redisPort: z.coerce.number().default(6379),
+  redisUrl: z.string().optional(),
   redisPassword: z.string().optional(),
-  cloudflareAccountId: z.string().default("secret"),
-  bucketName: z.string().default("teste"),
-  awsAccessKeyId: z.string().default("secret"),
-  awsSecretAccessKey: z.string().default("secret"),
-  port: z.coerce.number().optional().default(3000),
+  redisTls: z.enum(["true", "false"]).default("true"),
+  cloudflareAccountId: z.string().default(""),
+  bucketName: z.string().default(""),
+  awsAccessKeyId: z.string().default(""),
+  awsSecretAccessKey: z.string().default(""),
+  port: z.coerce.number().default(8080),
   environment: z
     .enum(["development", "test", "production"], {
       errorMap: () => ({ message: "O ambiente deve ser development, test ou production" }),
     })
     .default("development"),
   uploadProvider: z.enum(["cloudflare_r2"]).default("cloudflare_r2"),
-  googleMapsKey: z.string().default("secret"),
-  kafkaUsername: z.string().default("secret"),
-  kafkaPassword: z.string().default("secret"),
-  kafkaHost: z.string().default("secret"),
-  kafkaClientId: z.string().default("secret"),
-  pagarmeKeySecret: z.string().default("secret"),
-  pagarmeKeyPublic: z.string().default("secret"),
-  wooviKey: z.string().default("secret"),
-  wooviWebhookKey: z.string().default("secret"),
-  stripeKey: z.string().default("secret"),
-  stripeKeySecret: z.string().default("secret"),
+  googleMapsKey: z.string().default(""),
+  kafkaUsername: z.string().default(""),
+  kafkaPassword: z.string().default(""),
+  kafkaHost: z.string().default("127.0.0.1:9092"),
+  kafkaClientId: z.string().default("crazystack"),
+  kafkaSsl: z.enum(["true", "false"]).default("true"),
+  pagarmeKeySecret: z.string().default(""),
+  pagarmeKeyPublic: z.string().default(""),
+  wooviKey: z.string().default(""),
+  wooviWebhookKey: z.string().default(""),
+  wooviPublicKey: z.string().default(WOOVI_PUBLIC_KEY),
+  stripeKey: z.string().default(""),
+  stripeKeySecret: z.string().default(""),
   database: z.enum(["postgres", "mongodb", "prisma"]).default("mongodb"),
-  FUSORARIOBR: z.string().default("production"),
-  PGUSER: z.string().default("secret"),
-  PGPASSWORD: z.string().default("secret"),
-  PGHOST: z.string().default("secret"),
-  PGDATABASE: z.string().default("secret"),
-  PGPORT: z.string().default("secret"),
-  rabbitMqUrl: z.string().default("secret"),
-  databaseUrl: z.string().default("secret"),
+  rabbitMqUrl: z.string().default("amqp://127.0.0.1:5672"),
+  databaseUrl: z.string().default(""),
   messageBroker: z.enum(["kafka", "rabbitmq"]).default("rabbitmq"),
 });
 
-const mappedEnv = {
-  uploadProvider: process.env.UPLOAD_PROVIDER ?? "cloudflare_r2",
-  cloudflareAccountId: process.env.CLOUDFLARE_R2_ACCOUNT_ID,
-  bucketName: process.env.CLOUDFLARE_R2_BUCKET_NAME,
-  awsAccessKeyId: process.env.CLOUDFLARE_R2_ACCESS_KEY_ID,
-  awsSecretAccessKey: process.env.CLOUDFLARE_R2_SECRET_ACCESS_KEY,
-  mongoUri: process.env.MONGO_URL_PROD ?? "mongodb://127.0.0.1:56328",
-  jwtSecret: process.env.JWT_SECRET ?? "secret",
-  jwtRefreshSecret: process.env.JWT_REFRESH_SECRET ?? "secret",
-  port: process.env.PORT ?? 8080,
-  environment: process.env.NODE_ENV ?? "development",
-  redisPort: process.env.REDIS_PORT ?? 40043,
-  redisUrl: process.env.REDIS_URL ?? "us1-active-example-40043.upstash.io",
-  redisPassword: process.env.REDIS_PASSWORD ?? "YOUR_PASSWORD",
-  googleMapsKey: process.env.GOOGLE_MAPS_API_KEY ?? "YOUR_GOOGLE_MAPS_KEY",
-  kafkaUsername: process.env.KAFKA_USERNAME ?? "YOUR_KAFKA_USERNAME",
-  kafkaPassword: process.env.KAFKA_PASSWORD ?? "YOUR_KAFKA_PASSWORD",
-  kafkaHost: process.env.KAFKA_HOST ?? "YOUR_KAFKA_HOST",
-  kafkaClientId: process.env.KAFKA_CLIENT_ID ?? "YOUR_KAFKA_CLIENT_ID",
-  pagarmeKeySecret: process.env.PAGARME_SECRET_KEY ?? "YOUR_PAYMENT",
-  pagarmeKeyPublic: process.env.PAGARME_PUBLIC_KEY ?? "YOUR_PAYMENT",
-  wooviKey: process.env.WOOVI_KEY ?? "YOUR_PAYMENT",
-  wooviWebhookKey: process.env.WOOVI_WEBHOOK_SECRET ?? "YOUR_PAYMENT",
-  stripeKey: process.env.PUBLIC_STRIPE_KEY ?? "YOUR_PAYMENT",
-  stripeKeySecret: process.env.SECRET_STRIPE_KEY ?? "YOUR_PAYMENT",
-  database: process.env.DATABASE,
-  FUSORARIOBR: process.env.FUSORARIOBR,
-  PGPORT: process.env.PGPORT,
-  ENDPOINT_ID: process.env.ENDPOINT_ID,
-  PGUSER: process.env.PGUSER,
-  PGPASSWORD: process.env.PGPASSWORD,
-  PGDATABASE: process.env.PGDATABASE,
-  PGHOST: process.env.PGHOST,
-  rabbitMqUrl: process.env.RABBITMQ_URL,
-  messageBroker: process.env.MESSAGE_BROKER ?? "rabbitmq",
-  databaseUrl: process.env.DATABASE_URL ?? "",
+export type EnvInfer = z.infer<typeof envSchema>;
+type Source = Record<string, string | undefined>;
+
+const PLACEHOLDER = /^(secret|YOUR_.*|SEUS_BAGULHO)$/i;
+const MINIMUM_SECRET_LENGTH = 16;
+
+const mapEnv = (source: Source) => ({
+  uploadProvider: source.UPLOAD_PROVIDER,
+  cloudflareAccountId: source.CLOUDFLARE_R2_ACCOUNT_ID,
+  bucketName: source.CLOUDFLARE_R2_BUCKET_NAME,
+  awsAccessKeyId: source.CLOUDFLARE_R2_ACCESS_KEY_ID,
+  awsSecretAccessKey: source.CLOUDFLARE_R2_SECRET_ACCESS_KEY,
+  mongoUri: source.MONGO_URL_PROD,
+  jwtSecret: source.JWT_SECRET,
+  jwtRefreshSecret: source.JWT_REFRESH_SECRET,
+  appUrl: source.APP_URL,
+  resendApiKey: source.RESEND_API_KEY,
+  port: source.PORT,
+  environment: source.NODE_ENV,
+  redisPort: source.REDIS_PORT,
+  redisUrl: source.REDIS_URL,
+  redisPassword: source.REDIS_PASSWORD,
+  redisTls: source.REDIS_TLS,
+  googleMapsKey: source.GOOGLE_MAPS_API_KEY,
+  kafkaUsername: source.KAFKA_USERNAME,
+  kafkaPassword: source.KAFKA_PASSWORD,
+  kafkaHost: source.KAFKA_HOST,
+  kafkaClientId: source.KAFKA_CLIENT_ID,
+  kafkaSsl: source.KAFKA_SSL,
+  pagarmeKeySecret: source.PAGARME_SECRET_KEY,
+  pagarmeKeyPublic: source.PAGARME_PUBLIC_KEY,
+  wooviKey: source.WOOVI_KEY,
+  wooviWebhookKey: source.WOOVI_WEBHOOK_SECRET,
+  wooviPublicKey: source.WOOVI_WEBHOOK_PUBLIC_KEY,
+  stripeKey: source.PUBLIC_STRIPE_KEY,
+  stripeKeySecret: source.SECRET_STRIPE_KEY,
+  database: source.DATABASE,
+  rabbitMqUrl: source.RABBITMQ_URL,
+  messageBroker: source.MESSAGE_BROKER,
+  databaseUrl: source.DATABASE_URL,
+});
+
+/** What the API cannot run without in production, for the database and broker in use. */
+const requiredInProduction = ({ database, messageBroker }: EnvInfer) => [
+  "JWT_SECRET",
+  "JWT_REFRESH_SECRET",
+  "APP_URL",
+  "RESEND_API_KEY",
+  "WOOVI_KEY",
+  "WOOVI_WEBHOOK_SECRET",
+  database === "mongodb" ? "MONGO_URL_PROD" : "DATABASE_URL",
+  ...(messageBroker === "rabbitmq"
+    ? ["RABBITMQ_URL"]
+    : ["KAFKA_HOST", "KAFKA_CLIENT_ID", "KAFKA_USERNAME", "KAFKA_PASSWORD"]),
+];
+
+/** Fails at boot, naming the variables and never their values. */
+export const parseEnv = (source: Source): EnvInfer => {
+  // `NAME=` in a .env file means "not set", not an empty value
+  const filled = Object.fromEntries(Object.entries(source).filter(([, value]) => value));
+  const parsed = envSchema.parse(mapEnv(filled));
+  if (parsed.environment !== "production") {
+    return parsed;
+  }
+  const missing = requiredInProduction(parsed).filter(
+    (name) => !filled[name] || PLACEHOLDER.test(filled[name] as string)
+  );
+  if (missing.length > 0) {
+    throw new Error(`Environment variables missing in production: ${missing.join(", ")}`);
+  }
+  if (
+    [parsed.jwtSecret, parsed.jwtRefreshSecret].some(
+      (secret) => secret.length < MINIMUM_SECRET_LENGTH
+    )
+  ) {
+    throw new Error(
+      `JWT_SECRET and JWT_REFRESH_SECRET need at least ${MINIMUM_SECRET_LENGTH} characters`
+    );
+  }
+  if (parsed.jwtSecret === parsed.jwtRefreshSecret) {
+    throw new Error("JWT_SECRET and JWT_REFRESH_SECRET must be different");
+  }
+  return parsed;
 };
 
-export type EnvInfer = z.infer<typeof envSchema>;
-
-export const env: EnvInfer = envSchema.parse(mappedEnv);
+export const env: EnvInfer = parseEnv(process.env);

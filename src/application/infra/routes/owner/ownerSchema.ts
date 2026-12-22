@@ -437,6 +437,7 @@ const updateOwnerResponse = {
 };
 const updateOwnerBody = {
   type: "object",
+  additionalProperties: false,
   properties: {
     name: { type: "string" },
     description: { type: "string" },

@@ -15,6 +15,8 @@ export type HttpRequest<T = any> = {
   userLogged?: T;
   userId?: string;
   daysToNextPayment?: any;
+  /** Exact bytes received, only on the routes that check a signature. */
+  rawBody?: Buffer;
 };
 
 export const ok = <T = any>(data: T): HttpResponse<T> => ({ statusCode: 200, data });

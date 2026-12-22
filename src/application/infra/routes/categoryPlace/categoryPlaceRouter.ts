@@ -1,4 +1,4 @@
-import { authLogged } from "@/application/infra/middlewares";
+import { authAdmin, authLogged } from "@/application/infra/middlewares";
 import {
   addCategoryPlaceAdapter,
   loadCategoryPlaceAdapter,
@@ -16,14 +16,30 @@ import {
 
 async function categoryPlace(fastify: any, options: any) {
   fastify.addHook("preHandler", authLogged());
-  fastify.post("/categoryPlace/add", addCategoryPlacePostSchema, addCategoryPlaceAdapter());
-  fastify.get("/categoryPlace/load", loadCategoryPlaceGetSchema, loadCategoryPlaceAdapter());
+  fastify.post(
+    "/categoryPlace/add",
+    { ...addCategoryPlacePostSchema, preHandler: authAdmin() },
+    addCategoryPlaceAdapter()
+  );
+  fastify.get(
+    "/categoryPlace/load",
+    loadCategoryPlaceGetSchema,
+    loadCategoryPlaceAdapter()
+  );
   fastify.get(
     "/categoryPlace/loadByPage",
     loadCategoryPlaceByPageGetSchema,
     loadCategoryPlaceByPageAdapter()
   );
-  fastify.delete("/categoryPlace/delete", deleteCategoryPlaceSchema, deleteCategoryPlaceAdapter());
-  fastify.patch("/categoryPlace/update", updateCategoryPlaceSchema, updateCategoryPlaceAdapter());
+  fastify.delete(
+    "/categoryPlace/delete",
+    { ...deleteCategoryPlaceSchema, preHandler: authAdmin() },
+    deleteCategoryPlaceAdapter()
+  );
+  fastify.patch(
+    "/categoryPlace/update",
+    { ...updateCategoryPlaceSchema, preHandler: authAdmin() },
+    updateCategoryPlaceAdapter()
+  );
 }
 export { categoryPlace };

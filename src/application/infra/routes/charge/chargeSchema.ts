@@ -202,6 +202,7 @@ const updateChargeResponse = {
 };
 const updateChargeBody = {
   type: "object",
+  additionalProperties: false,
   properties: {
     status: { type: "string" },
     customer: { type: "object" },

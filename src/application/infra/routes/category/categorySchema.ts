@@ -101,6 +101,7 @@ const updateCategoryResponse = {
 };
 const updateCategoryBody = {
   type: "object",
+  additionalProperties: false,
   properties: {
     name: { type: "string" },
     active: { type: "boolean" },

@@ -1,5 +1,7 @@
 const bodyJsonSchema = {
   type: "object",
+  // Closed: anything else (ownerId, customerID, payDay...) would be written in the user
+  additionalProperties: false,
   required: ["email", "password", "passwordConfirmation", "name", "role", "coord"],
   properties: {
     name: { type: "string" },

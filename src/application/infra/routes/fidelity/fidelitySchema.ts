@@ -99,8 +99,10 @@ const updateFidelityResponse = {
 };
 const updateFidelityBody = {
   type: "object",
+  additionalProperties: false,
   properties: {
     name: { type: "string" },
+    points: { type: "number" },
   },
 };
 export const updateFidelitySchema = {

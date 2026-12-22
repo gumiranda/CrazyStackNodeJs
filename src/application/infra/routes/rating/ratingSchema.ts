@@ -117,6 +117,7 @@ const updateRatingResponse = {
 };
 const updateRatingBody = {
   type: "object",
+  additionalProperties: false,
   properties: {
     ratings: {},
     ratingType: { type: "string" },

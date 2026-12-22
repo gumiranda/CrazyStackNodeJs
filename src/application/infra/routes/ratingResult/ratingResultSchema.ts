@@ -119,6 +119,7 @@ const updateRatingResultResponse = {
 };
 const updateRatingResultBody = {
   type: "object",
+  additionalProperties: false,
   properties: {
     ratingId: idSchema,
     requestId: idSchema,

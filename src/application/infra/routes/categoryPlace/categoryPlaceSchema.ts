@@ -96,6 +96,7 @@ const updateCategoryPlaceResponse = {
 };
 const updateCategoryPlaceBody = {
   type: "object",
+  additionalProperties: false,
   properties: {
     name: { type: "string" },
   },

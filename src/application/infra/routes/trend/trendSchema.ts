@@ -97,6 +97,7 @@ const updateTrendResponse = {
 };
 const updateTrendBody = {
   type: "object",
+  additionalProperties: false,
   properties: {
     hashtag: { type: "string" },
   },

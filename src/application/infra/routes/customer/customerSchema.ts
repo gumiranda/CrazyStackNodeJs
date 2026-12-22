@@ -154,6 +154,7 @@ const updateCustomerResponse = {
 };
 const updateCustomerBody = {
   type: "object",
+  additionalProperties: false,
   properties: {
     name: { type: "string" },
   },

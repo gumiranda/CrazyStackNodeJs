@@ -3,6 +3,7 @@ import {
   HttpRequest,
   HttpResponse,
   Validation,
+  assertOwnBusiness,
   badRequest,
   ok,
 } from "@/application/helpers";
@@ -26,6 +27,7 @@ export class UpdatePlaceController extends Controller {
     if (errorsQuery?.length > 0) {
       return badRequest(errorsQuery);
     }
+    assertOwnBusiness(httpRequest);
     const placeUpdated = await this.updatePlace(
       {
         fields: {

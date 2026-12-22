@@ -1,3 +1,4 @@
+import { AccessDeniedError } from "@/application/errors";
 import { HttpRequest } from "./http";
 
 export const sameId = (a: any, b: any) => !!a && !!b && String(a) === String(b);
@@ -20,6 +21,26 @@ export const scopeToUser = (
     return { ...fields, ownerId: userLogged.ownerId };
   }
   return { ...fields, createdById: userId };
+};
+
+/**
+ * Refuses a body that writes in the name of another business. `ownerId` may hold the id
+ * of the business or of the owner's user, like in the requests.
+ */
+export const assertOwnBusiness = (httpRequest: HttpRequest<any>): void => {
+  const { body, userId, userLogged } = httpRequest ?? {};
+  const mine = [
+    userLogged?.ownerId,
+    userLogged?.myOwnerId,
+    userLogged?.role === "owner" ? userId : null,
+  ];
+  if (
+    body?.ownerId &&
+    userLogged?.role !== "admin" &&
+    !mine.some((id) => sameId(id, body.ownerId))
+  ) {
+    throw new AccessDeniedError();
+  }
 };
 
 /**

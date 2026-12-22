@@ -3,6 +3,7 @@ import {
   HttpRequest,
   HttpResponse,
   Validation,
+  assertOwnBusiness,
   badRequest,
   ok,
 } from "@/application/helpers";
@@ -21,6 +22,7 @@ export class AddFidelityController extends Controller {
     if (errors?.length > 0) {
       return badRequest(errors);
     }
+    assertOwnBusiness(httpRequest);
     const fidelityCreated = await this.addFidelity({
       ...httpRequest?.body,
       createdById: httpRequest?.userId,

@@ -25,7 +25,11 @@ describe("deleteRequest", () => {
   });
   it("should call deleteRequest of DeleteRequestRepository with correct values", async () => {
     await testInstance(fakeQuery);
-    expect(deleteRequestRepository.deleteRequest).toHaveBeenCalledWith(fakeQuery);
+    // A booked or finished request (1, 7, 9, 10, 11) is never deleted
+    expect(deleteRequestRepository.deleteRequest).toHaveBeenCalledWith({
+      fields: { name: "123", status: { $in: [0, 2, 3, 4, 5, 6, 8] } },
+      options: {},
+    });
     expect(deleteRequestRepository.deleteRequest).toHaveBeenCalledTimes(1);
   });
   it("should return a new request deleted when deleteRequestRepository delete it", async () => {

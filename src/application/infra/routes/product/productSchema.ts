@@ -99,6 +99,7 @@ const updateProductResponse = {
 };
 const updateProductBody = {
   type: "object",
+  additionalProperties: false,
   properties: {
     name: { type: "string" },
   },

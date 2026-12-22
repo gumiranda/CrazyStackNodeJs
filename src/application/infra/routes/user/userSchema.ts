@@ -4,6 +4,7 @@ import { ownerFields } from "../owner/ownerSchema";
 
 const bodyAddUserJsonSchema = {
   type: "object",
+  additionalProperties: false,
   required: ["name", "email", "password", "passwordConfirmation", "role", "serviceIds"],
   properties: {
     name: { type: "string" },
@@ -139,6 +140,7 @@ const updateUserResponse = {
 };
 const updateUserBody = {
   type: "object",
+  additionalProperties: false,
   properties: {
     name: { type: "string" },
     photoId: { type: "string" },
@@ -148,7 +150,6 @@ const updateUserBody = {
       items: idSchema,
     },
   },
-  additionalProperties: false,
 };
 export const updateUserSchema = {
   schema: {

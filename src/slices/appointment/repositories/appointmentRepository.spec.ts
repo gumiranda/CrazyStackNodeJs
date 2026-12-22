@@ -9,6 +9,7 @@ import { Query } from "@/application/types";
 import MockDate from "mockdate";
 import { mock, MockProxy } from "jest-mock-extended";
 import { AppointmentRepository } from "./appointmentRepository";
+import { bookedSlots } from "./bookedSlots";
 import { ObjectId } from "mongodb";
 
 describe("Appointment Mongo Repository", () => {
@@ -46,8 +47,35 @@ describe("Appointment Mongo Repository", () => {
   });
   test("should call add of addAppointment with correct values", async () => {
     await testInstance.addAppointment(fakeAppointmentEntity);
-    expect(repository.add).toHaveBeenCalledWith(fakeAppointmentEntity);
+    // An active appointment takes every minute of its interval
+    expect(repository.add).toHaveBeenCalledWith({
+      ...fakeAppointmentEntity,
+      slots: bookedSlots(fakeAppointmentEntity.initDate, fakeAppointmentEntity.endDate),
+    });
     expect(repository.add).toHaveBeenCalledTimes(1);
+  });
+  test("should not take the slot of an inactive appointment", async () => {
+    const inactive = { ...fakeAppointmentEntity, active: false };
+    await testInstance.addAppointment(inactive);
+    expect(repository.add).toHaveBeenCalledWith(inactive);
+  });
+  test("should share a minute only when the intervals overlap", () => {
+    const at = (time: string) => `2043-02-23T${time}:00.000Z`;
+    const share = (a: string[], b: string[]) => {
+      const taken = bookedSlots(at(a[0]), at(a[1]));
+      return bookedSlots(at(b[0]), at(b[1])).some((slot) => taken.includes(slot));
+    };
+    expect(share(["10:00", "11:00"], ["10:00", "11:00"])).toBe(true);
+    expect(share(["10:00", "11:00"], ["10:30", "11:30"])).toBe(true);
+    expect(share(["10:00", "11:00"], ["10:15", "10:20"])).toBe(true);
+    expect(share(["10:00", "11:00"], ["09:00", "12:00"])).toBe(true);
+    expect(share(["10:00", "11:00"], ["11:00", "12:00"])).toBe(false);
+    expect(share(["10:00", "11:00"], ["09:00", "10:00"])).toBe(false);
+  });
+  test("should refuse an interval that is inverted, invalid or longer than a day", () => {
+    expect(() => bookedSlots("2043-02-23T11:00Z", "2043-02-23T10:00Z")).toThrow();
+    expect(() => bookedSlots("not a date", "2043-02-23T10:00Z")).toThrow();
+    expect(() => bookedSlots("2043-02-23T10:00Z", "2043-03-23T10:00Z")).toThrow();
   });
   test("should return a new appointment created when addAppointment insert it", async () => {
     const result = await testInstance.addAppointment(fakeAppointmentEntity);

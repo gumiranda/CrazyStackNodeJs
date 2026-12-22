@@ -1,4 +1,4 @@
-import { authLogged } from "@/application/infra/middlewares";
+import { authLogged, authProfessional } from "@/application/infra/middlewares";
 import {
   addServiceAdapter,
   loadServiceAdapter,
@@ -16,14 +16,26 @@ import {
 
 async function service(fastify: any, options: any) {
   fastify.addHook("preHandler", authLogged());
-  fastify.post("/service/add", addServicePostSchema, addServiceAdapter());
+  fastify.post(
+    "/service/add",
+    { ...addServicePostSchema, preHandler: authProfessional() },
+    addServiceAdapter()
+  );
   fastify.get("/service/load", loadServiceGetSchema, loadServiceAdapter());
   fastify.get(
     "/service/loadByPage",
     loadServiceByPageGetSchema,
     loadServiceByPageAdapter()
   );
-  fastify.delete("/service/delete", deleteServiceSchema, deleteServiceAdapter());
-  fastify.patch("/service/update", updateServiceSchema, updateServiceAdapter());
+  fastify.delete(
+    "/service/delete",
+    { ...deleteServiceSchema, preHandler: authProfessional() },
+    deleteServiceAdapter()
+  );
+  fastify.patch(
+    "/service/update",
+    { ...updateServiceSchema, preHandler: authProfessional() },
+    updateServiceAdapter()
+  );
 }
 export { service };

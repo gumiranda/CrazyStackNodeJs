@@ -404,11 +404,13 @@ describe("Route api/appointment", () => {
           appointmentBody.requestId
         }`,
         headers: { authorization: `Bearer ${token}` },
-        body: { endDate: appointmentUpdateBody.endDate },
+        // The time of a booking only changes through the request, which checks the agenda
+        body: { endDate: appointmentUpdateBody.endDate, message: "new message" },
       });
       const responseBody = JSON.parse(response.body);
       expect(response.statusCode).toBe(200);
-      expect(responseBody.endDate).toEqual(appointmentUpdateBody.endDate);
+      expect(responseBody.message).toBe("new message");
+      expect(responseBody.endDate).toEqual(appointmentBody.endDate);
     });
     test("Should return 401 for unauthorized access token", async () => {
       const response = await fastify.inject({

@@ -99,8 +99,22 @@ const updateRideResponse = {
 };
 const updateRideBody = {
   type: "object",
+  additionalProperties: false,
   properties: {
     name: { type: "string" },
+    driverUserType: { type: "string" },
+    origin: {},
+    destiny: {},
+    status: { type: "number" },
+    distance: { type: "number" },
+    distanceTime: { type: "number" },
+    maxCostEstimated: { type: "number" },
+    minCostEstimated: { type: "number" },
+    finalCost: { type: "number" },
+    costDefinedByOwner: { type: "number" },
+    initDate: { type: "string" },
+    endDateEstimated: { type: "string" },
+    endDate: { type: "string" },
   },
 };
 export const updateRideSchema = {

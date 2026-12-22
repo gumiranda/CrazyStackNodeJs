@@ -107,6 +107,36 @@ describe("LoadAvailableTimes", () => {
     const appointment = await testInstance(fakeQueryAvailableTimes);
     expect(appointment).toEqual({ timeAvailable: [], timeAvailableProfessional: [] });
   });
+  it("should not offer the taken times when the owner comes from the fallback", async () => {
+    const at = (time: string) => `2043-02-23T${time}:00.000Z`;
+    loadAvailableTimesRepository.loadAvailableTimes.mockResolvedValueOnce({
+      _id: null,
+      data: [
+        { initDate: at("15:00"), endDate: at("18:00") },
+        // Inside the one above: must not open a gap at 17:00
+        { initDate: at("16:00"), endDate: at("17:00") },
+      ],
+    });
+    ownerRepository.loadOwner.mockResolvedValueOnce({
+      days1: { monday1: true },
+      hourStart1: "8:00",
+      hourEnd1: "20:00",
+    } as any);
+    const times = await testInstance({ ...fakeQueryAvailableTimes, date: at("12:00") });
+    const isFree = (time: string) =>
+      times.timeAvailableProfessional.some(
+        (gap: any) =>
+          new Date(gap.initDate) <= new Date(at(time)) &&
+          new Date(gap.endDate) > new Date(at(time))
+      );
+    expect(["14:59", "15:00", "16:30", "17:30", "18:00"].map(isFree)).toEqual([
+      true,
+      false,
+      false,
+      false,
+      true,
+    ]);
+  });
   it("should return null testInstance returns null", async () => {
     const appointment = await testInstance(null as any);
     expect(appointment).toBeNull();

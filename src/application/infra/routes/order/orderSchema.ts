@@ -99,8 +99,21 @@ const updateOrderResponse = {
 };
 const updateOrderBody = {
   type: "object",
+  additionalProperties: false,
   properties: {
     name: { type: "string" },
+    percentageAdopted: { type: "number" },
+    paymentForm: { type: "string" },
+    orderPaidByClient: { type: "boolean" },
+    comissionPaidByOwner: { type: "boolean" },
+    comissionValue: { type: "number" },
+    totalValue: { type: "number" },
+    extraCost: { type: "number" },
+    normalCost: { type: "number" },
+    haveFidelity: { type: "boolean" },
+    haveDelivery: { type: "boolean" },
+    pointsUsed: { type: "number" },
+    appointmentDate: { type: "string" },
   },
 };
 export const updateOrderSchema = {

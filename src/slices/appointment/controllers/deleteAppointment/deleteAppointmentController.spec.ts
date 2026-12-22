@@ -1,4 +1,3 @@
-import MockDate from "mockdate";
 import { badRequest, ok, Validation } from "@/application/helpers";
 import { MockProxy, mock } from "jest-mock-extended";
 import { DeleteAppointmentController } from "./deleteAppointmentController";
@@ -6,45 +5,27 @@ import { fakeAppointmentEntity } from "@/slices/appointment/entities/Appointment
 import { Controller } from "@/application/infra/contracts";
 import { MissingParamError } from "@/application/errors";
 import { fakeUserEntity } from "@/slices/user/entities/UserEntity.spec";
-import { IUpdateRequestById, UpdateRequest } from "@/slices/request/useCases";
+import { IUpdateRequestById } from "@/slices/request/useCases";
 import { fakeRequestEntity } from "@/slices/request/entities/RequestEntity.spec";
 
 describe("DeleteAppointmentController", () => {
   let testInstance: DeleteAppointmentController;
-  let deleteAppointment: jest.Mock;
   let validation: MockProxy<Validation>;
-  let fakeQuery: any;
   let updateRequest: MockProxy<IUpdateRequestById>;
-  let updateReq: jest.Mock;
+  const fakeQuery = { requestId: fakeAppointmentEntity.requestId };
+  const fakeHttpRequest = {
+    query: fakeQuery,
+    userId: fakeUserEntity?._id,
+    userLogged: fakeUserEntity,
+  };
   beforeAll(async () => {
-    MockDate.set(new Date());
-    deleteAppointment = jest.fn();
     updateRequest = mock();
-    updateRequest.updateRequestById.mockResolvedValue({
-      ...fakeRequestEntity,
-      updatedById: fakeUserEntity?._id,
-    });
-    updateReq = jest.fn();
-    updateReq.mockResolvedValue({
-      ...fakeRequestEntity,
-      updatedById: fakeUserEntity?._id,
-    });
-    fakeQuery = { fields: { name: "123" }, options: {} };
-    deleteAppointment.mockResolvedValue(true);
+    updateRequest.cancelRequestById.mockResolvedValue({ ...fakeRequestEntity, status: 3 });
     validation = mock();
     validation.validate.mockResolvedValue([] as never);
   });
-  afterAll(() => {
-    MockDate.reset();
-  });
   beforeEach(() => {
-    fakeQuery = { _id: fakeAppointmentEntity._id };
-    testInstance = new DeleteAppointmentController(
-      validation,
-      deleteAppointment,
-      updateRequest,
-      updateReq
-    );
+    testInstance = new DeleteAppointmentController(validation, updateRequest);
   });
   it("should extends class Controller", async () => {
     expect(testInstance).toBeInstanceOf(Controller);
@@ -54,29 +35,24 @@ describe("DeleteAppointmentController", () => {
     expect(validation.validate).toHaveBeenCalledWith(fakeQuery);
     expect(validation.validate).toHaveBeenCalledTimes(1);
   });
-  test("should call deleteAppointment with correct params", async () => {
-    const result = await testInstance.execute({
-      query: fakeQuery,
-      userId: fakeUserEntity?._id,
-    });
+  test("should cancel through the request, as the logged user", async () => {
+    const result = await testInstance.execute(fakeHttpRequest);
     expect(result).toEqual(ok(true));
-    expect(deleteAppointment).toHaveBeenCalledWith({
-      fields: { ...fakeQuery, createdById: fakeUserEntity?._id },
-      options: {},
-    });
-    expect(deleteAppointment).toHaveBeenCalledTimes(1);
+    expect(updateRequest.cancelRequestById).toHaveBeenCalledWith(
+      fakeAppointmentEntity.requestId,
+      { userId: fakeUserEntity?._id, role: fakeUserEntity?.role }
+    );
+    expect(updateRequest.cancelRequestById).toHaveBeenCalledTimes(1);
   });
-  test("should throws if deleteAppointment throw", async () => {
-    deleteAppointment.mockRejectedValueOnce(new Error("error"));
-    const result = testInstance.execute({
-      query: fakeQuery,
-      userId: fakeUserEntity?._id,
-    });
-    await expect(result).rejects.toThrow(new Error("error"));
+  test("should throws if cancelRequestById throw", async () => {
+    updateRequest.cancelRequestById.mockRejectedValueOnce(new Error("error"));
+    await expect(testInstance.execute(fakeHttpRequest)).rejects.toThrow(
+      new Error("error")
+    );
   });
   test("should return bad request if i dont pass any required field", async () => {
-    validation.validate.mockReturnValueOnce([new MissingParamError("_id")]);
-    const httpResponse = await testInstance.execute({ query: fakeQuery });
-    expect(httpResponse).toEqual(badRequest([new MissingParamError("_id")]));
+    validation.validate.mockReturnValueOnce([new MissingParamError("requestId")]);
+    const httpResponse = await testInstance.execute({ query: {} });
+    expect(httpResponse).toEqual(badRequest([new MissingParamError("requestId")]));
   });
 });

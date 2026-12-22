@@ -99,8 +99,14 @@ const updateRecurrenceResponse = {
 };
 const updateRecurrenceBody = {
   type: "object",
+  additionalProperties: false,
   properties: {
     name: { type: "string" },
+    type: { type: "number" },
+    accept: { type: "boolean" },
+    frequency: { type: "number" },
+    initDate: { type: "string" },
+    endDate: { type: "string" },
   },
 };
 export const updateRecurrenceSchema = {

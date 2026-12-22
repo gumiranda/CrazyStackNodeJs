@@ -1,36 +1,46 @@
+import { UpdateRequestById } from "./UpdateRequestById";
+import { mock, MockProxy } from "jest-mock-extended";
 import MockDate from "mockdate";
-import { MockProxy, mock } from "jest-mock-extended";
-
-import { UpdateRequestById } from "@/slices/request/useCases/updateRequestById/UpdateRequestById";
-
 import {
-  LoadRequestRepository,
-  UpdateRequestRepository,
-} from "@/slices/request/repositories";
-
+  AccessDeniedError,
+  ConflictError,
+  InvalidParamError,
+} from "@/application/errors";
 import { AddOrderRepository } from "@/slices/order/repositories";
 import {
   AddAppointmentRepository,
   LoadAppointmentRepository,
   UpdateAppointmentRepository,
 } from "@/slices/appointment/repositories";
-import { UpdateClientRepository } from "@/slices/client/repositories";
-
-import { AddFidelityRepository } from "@/slices/fidelity/repositories";
-import { AddRecurrenceRepository } from "@/slices/recurrence/repositories";
-import { AddRideRepository } from "@/slices/ride/repositories";
 import { UpdateServiceRepository } from "@/slices/service/repositories";
-import { UpdateUserRepository } from "@/slices/user/repositories";
+import { AddRideRepository } from "@/slices/ride/repositories";
+import { AddRecurrenceRepository } from "@/slices/recurrence/repositories";
+import { AddFidelityRepository } from "@/slices/fidelity/repositories";
+import { UpdateClientRepository } from "@/slices/client/repositories";
+import { LoadOwnerRepository } from "@/slices/owner/repositories";
+import { LoadUserRepository, UpdateUserRepository } from "@/slices/user/repositories";
+import {
+  LoadRequestRepository,
+  UpdateRequestRepository,
+} from "@/slices/request/repositories";
 import { fakeRequestEntity } from "@/slices/request/entities/RequestEntity.spec";
-import { fakeFidelityEntity } from "@/slices/fidelity/entities/FidelityEntity.spec";
 import { fakeOrderEntity } from "@/slices/order/entities/OrderEntity.spec";
-import { fakeAppointmentEntity } from "@/slices/appointment/entities/AppointmentEntity.spec";
+import { fakeServiceEntity } from "@/slices/service/entities/ServiceEntity.spec";
 import { fakeRideEntity } from "@/slices/ride/entities/RideEntity.spec";
 import { fakeRecurrenceEntity } from "@/slices/recurrence/entities/RecurrenceEntity.spec";
+import { fakeFidelityEntity } from "@/slices/fidelity/entities/FidelityEntity.spec";
 import { fakeClientEntity } from "@/slices/client/entities/ClientEntity.spec";
-import { fakeServiceEntity } from "@/slices/service/entities/ServiceEntity.spec";
+import { fakeAppointmentEntity } from "@/slices/appointment/entities/AppointmentEntity.spec";
+import { fakeOwnerEntity } from "@/slices/owner/entities/OwnerEntity.spec";
 import { fakeUserEntity } from "@/slices/user/entities/UserEntity.spec";
-import { subMinutes } from "@/application/helpers/dateFns";
+import { addDays, subMinutes } from "@/application/helpers/dateFns";
+
+const id = fakeRequestEntity._id;
+const owner = { userId: "ownerUserId", role: "owner" };
+const professional = { userId: "fakeUser2Id", role: "professional" };
+const client = { userId: "clientUserId", role: "client" };
+const outsider = { userId: "outsiderId", role: "client" };
+const admin = { userId: "adminId", role: "admin" };
 
 describe("UpdateRequestById useCase", () => {
   let testInstance: UpdateRequestById;
@@ -44,16 +54,38 @@ describe("UpdateRequestById useCase", () => {
   let mockRecurrence: MockProxy<AddRecurrenceRepository>;
   let mockFidelity: MockProxy<AddFidelityRepository>;
   let mockClient: MockProxy<UpdateClientRepository>;
-  let mockUser: MockProxy<UpdateUserRepository>;
+  let mockUser: MockProxy<UpdateUserRepository & LoadUserRepository>;
+  let mockOwner: MockProxy<LoadOwnerRepository>;
+  let validateAvailableTimes: jest.Mock;
+  let transaction: jest.Mock;
+  let past: any;
+  let future: any;
+
   beforeAll(() => {
     MockDate.set(new Date());
-    mockRepo = mock();
-    mockRepo.updateRequest.mockResolvedValue({ ...fakeRequestEntity, status: 10 });
-    mockRepo.loadRequest.mockResolvedValue({
+    past = {
       ...fakeRequestEntity,
+      clientUserId: client.userId,
       status: 1,
       initDate: subMinutes(new Date(), 4000).toISOString(),
-    });
+    };
+    future = {
+      ...past,
+      status: 0,
+      initDate: addDays(new Date(), 2),
+      endDate: addDays(new Date(), 3),
+    };
+  });
+  afterAll(() => {
+    MockDate.reset();
+  });
+  beforeEach(() => {
+    mockRepo = mock();
+    mockRepo.loadRequest.mockResolvedValue(past);
+    mockRepo.updateRequest.mockImplementation(async (_query, data) => ({
+      ...((await mockRepo.loadRequest.mock.results[0].value) as any),
+      ...data,
+    }));
     mockOrder = mock();
     mockOrder.addOrder.mockResolvedValue({ ...fakeOrderEntity });
     mockAppointment = mock();
@@ -61,7 +93,6 @@ describe("UpdateRequestById useCase", () => {
     mockAppointment.loadAppointment.mockResolvedValue({ ...fakeAppointmentEntity });
     mockAppointment.updateAppointment.mockResolvedValue({ ...fakeAppointmentEntity });
     mockService = mock();
-    mockService.updateService.mockResolvedValue({ ...fakeServiceEntity });
     mockService.incrementAppointmentsTotal.mockResolvedValue({ ...fakeServiceEntity });
     mockRide = mock();
     mockRide.addRide.mockResolvedValue({ ...fakeRideEntity });
@@ -70,13 +101,17 @@ describe("UpdateRequestById useCase", () => {
     mockFidelity = mock();
     mockFidelity.addFidelity.mockResolvedValue({ ...fakeFidelityEntity });
     mockClient = mock();
-    mockClient.updateClient.mockResolvedValue({ ...fakeClientEntity });
     mockClient.incrementAppointmentsTotal.mockResolvedValue({ ...fakeClientEntity });
     mockUser = mock();
-    mockUser.updateUser.mockResolvedValue({ ...fakeUserEntity });
     mockUser.incrementAppointmentsTotal.mockResolvedValue({ ...fakeUserEntity });
-  });
-  beforeEach(async () => {
+    mockOwner = mock();
+    mockOwner.loadOwner.mockResolvedValue({
+      ...fakeOwnerEntity,
+      _id: "ownerId",
+      createdById: owner.userId,
+    } as any);
+    validateAvailableTimes = jest.fn().mockResolvedValue(true);
+    transaction = jest.fn((work) => work());
     testInstance = new UpdateRequestById(
       mockRepo,
       mockOrder,
@@ -86,487 +121,479 @@ describe("UpdateRequestById useCase", () => {
       mockRide,
       mockRecurrence,
       mockFidelity,
-      mockClient
+      mockClient,
+      mockOwner,
+      validateAvailableTimes,
+      transaction as any
     );
   });
-  afterAll(() => {
-    MockDate.reset();
-  });
-  it("Should return an request updated with success", async () => {
-    const request = await testInstance.updateRequestById(fakeRequestEntity._id, {
-      ...fakeRequestEntity,
-      status: 10,
-      initDate: subMinutes(new Date(), 4000).toISOString(),
-    });
-    expect(request).toEqual({ ...fakeRequestEntity, status: 10 });
-  });
-  it("Should call updateRequest method with correct values", async () => {
-    await testInstance.updateRequestById(fakeRequestEntity._id, {
-      ...fakeRequestEntity,
-      status: 10,
-      initDate: subMinutes(new Date(), 4000).toISOString(),
-    });
-    expect(mockRepo.updateRequest).toHaveBeenCalledWith(
-      {
-        fields: { _id: fakeRequestEntity._id },
-        options: {},
-      },
-      {
-        ...fakeRequestEntity,
-        status: 10,
-        initDate: subMinutes(new Date(), 4000).toISOString(),
+  const update = (data: any, requester: any = owner) =>
+    testInstance.updateRequestById(id, data, requester);
+
+  describe("who may change the request", () => {
+    it("Should refuse someone who is not part of the request", async () => {
+      for (const status of [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]) {
+        await expect(update({ status }, outsider)).rejects.toThrow(AccessDeniedError);
+        await expect(update({ status }, { ...outsider, role: "owner" })).rejects.toThrow(
+          AccessDeniedError
+        );
       }
-    );
-    expect(mockRepo.updateRequest).toHaveBeenCalledTimes(1);
-  });
-  it("Should throws if was not updated request after call loadRequest", async () => {
-    mockRepo.loadRequest.mockResolvedValueOnce(null);
-    expect(
-      testInstance.updateRequestById(fakeRequestEntity._id, {
-        ...fakeRequestEntity,
-        status: 10,
-        initDate: subMinutes(new Date(), 4000).toISOString(),
-      })
-    ).rejects.toThrow("Erro ao atualizar a solicitação");
-  });
-  it("Should throws if was not updated request after call updateRequest", async () => {
-    mockRepo.updateRequest.mockResolvedValueOnce(null);
-    expect(
-      testInstance.updateRequestById(fakeRequestEntity._id, {
-        ...fakeRequestEntity,
-        status: 10,
-        initDate: subMinutes(new Date(), 4000).toISOString(),
-      })
-    ).rejects.toThrow("Erro ao atualizar a solicitação");
-  });
-  it("Should throws if loadRequest throws", async () => {
-    mockRepo.loadRequest.mockRejectedValueOnce(new Error("any_error"));
-    expect(
-      testInstance.updateRequestById(fakeRequestEntity._id, {
-        ...fakeRequestEntity,
-        status: 10,
-        initDate: subMinutes(new Date(), 4000).toISOString(),
-      })
-    ).rejects.toThrow("any_error");
-  });
-  it("Should throws if updateRequest throws", async () => {
-    mockRepo.updateRequest.mockRejectedValueOnce(new Error("any_error"));
-    expect(
-      testInstance.updateRequestById(fakeRequestEntity._id, {
-        ...fakeRequestEntity,
-        status: 10,
-        initDate: subMinutes(new Date(), 4000).toISOString(),
-      })
-    ).rejects.toThrow("any_error");
-  });
-  it("should call incrementAppointmentsTotal of user method with correct values", async () => {
-    await testInstance.updateRequestById(fakeRequestEntity?._id, {
-      ...fakeRequestEntity,
-      status: 10,
-      initDate: subMinutes(new Date(), 4000).toISOString(),
+      expect(mockRepo.updateRequest).not.toHaveBeenCalled();
     });
-    expect(mockUser.incrementAppointmentsTotal).toHaveBeenCalledWith({
-      fields: { _id: fakeRequestEntity?.ownerId },
-      options: {},
+    it("Should answer the same when the request does not exist", async () => {
+      mockRepo.loadRequest.mockResolvedValue(null);
+      await expect(update({ status: 10 }, admin)).rejects.toThrow(AccessDeniedError);
+      await expect(update(null, admin)).rejects.toThrow(AccessDeniedError);
     });
-    expect(mockUser.incrementAppointmentsTotal).toHaveBeenCalledTimes(3);
-  });
-  it("should call incrementAppointmentsTotal of service method with correct values", async () => {
-    await testInstance.updateRequestById(fakeRequestEntity?._id, {
-      ...fakeRequestEntity,
-      status: 10,
-      initDate: subMinutes(new Date(), 4000).toISOString(),
-    });
-    expect(mockService.incrementAppointmentsTotal).toHaveBeenCalledWith({
-      fields: { _id: fakeRequestEntity?.serviceId },
-      options: {},
-    });
-    expect(mockService.incrementAppointmentsTotal).toHaveBeenCalledTimes(1);
-  });
-  it("should call incrementAppointmentsTotal of client method with correct values", async () => {
-    await testInstance.updateRequestById(fakeRequestEntity?._id, {
-      ...fakeRequestEntity,
-      status: 10,
-      initDate: subMinutes(new Date(), 4000).toISOString(),
-    });
-    expect(mockClient.incrementAppointmentsTotal).toHaveBeenCalledWith({
-      fields: { _id: fakeRequestEntity?.clientId },
-      options: {},
-    });
-    expect(mockClient.incrementAppointmentsTotal).toHaveBeenCalledTimes(1);
-  });
-  it("Should throws if was not increment appointment after call incrementAppointmentsTotal of serviceRepository", async () => {
-    mockService.incrementAppointmentsTotal.mockResolvedValueOnce(null);
-    expect(
-      testInstance.updateRequestById(fakeRequestEntity._id, {
-        ...fakeRequestEntity,
+    it.each([
+      ["owner", owner],
+      ["professional", professional],
+      ["admin", admin],
+    ])("Should let the %s finish the service", async (_name, requester) => {
+      await expect(update({ status: 10 }, requester)).resolves.toMatchObject({
         status: 10,
-        initDate: subMinutes(new Date(), 4000).toISOString(),
-      })
-    ).rejects.toThrow("Erro ao incrementar o total de agendamentos da tabela service");
-  });
-  it("Should throws if was not increment appointment after call incrementAppointmentsTotal of clientRepository", async () => {
-    mockClient.incrementAppointmentsTotal.mockResolvedValueOnce(null);
-    expect(
-      testInstance.updateRequestById(fakeRequestEntity._id, {
-        ...fakeRequestEntity,
-        status: 10,
-        initDate: subMinutes(new Date(), 4000).toISOString(),
-      })
-    ).rejects.toThrow(
-      "Erro ao incrementar o total de agendamentos da tabela client para client"
-    );
-  });
-  it("Should throws if was not increment appointment after first call incrementAppointmentsTotal of userRepository", async () => {
-    mockUser.incrementAppointmentsTotal.mockResolvedValueOnce(null);
-    expect(
-      testInstance.updateRequestById(fakeRequestEntity._id, {
-        ...fakeRequestEntity,
-        status: 10,
-        initDate: subMinutes(new Date(), 4000).toISOString(),
-      })
-    ).rejects.toThrow(
-      "Erro ao incrementar o total de agendamentos da tabela user para professional"
-    );
-  });
-  it("Should throws if was not increment appointment after second call incrementAppointmentsTotal of userRepository", async () => {
-    mockUser.incrementAppointmentsTotal
-      .mockResolvedValueOnce(fakeUserEntity)
-      .mockResolvedValueOnce(null);
-    expect(
-      testInstance.updateRequestById(fakeRequestEntity._id, {
-        ...fakeRequestEntity,
-        status: 10,
-        initDate: subMinutes(new Date(), 4000).toISOString(),
-      })
-    ).rejects.toThrow(
-      "Erro ao incrementar o total de agendamentos da tabela user para owner"
-    );
-  });
-  it("Should throws if was not increment appointment after third call incrementAppointmentsTotal of userRepository", async () => {
-    mockUser.incrementAppointmentsTotal
-      .mockResolvedValueOnce(fakeUserEntity)
-      .mockResolvedValueOnce(fakeUserEntity)
-      .mockResolvedValueOnce(null);
-    expect(
-      testInstance.updateRequestById(fakeRequestEntity._id, {
-        ...fakeRequestEntity,
-        status: 10,
-        initDate: subMinutes(new Date(), 4000).toISOString(),
-      })
-    ).rejects.toThrow(
-      "Erro ao incrementar o total de agendamentos da tabela user para client"
-    );
-  });
-  it("Should throws if was not add order after call addOrder of orderRepository", async () => {
-    mockOrder.addOrder.mockResolvedValueOnce(null);
-    expect(
-      testInstance.updateRequestById(fakeRequestEntity._id, {
-        ...fakeRequestEntity,
-        status: 10,
-        initDate: subMinutes(new Date(), 4000).toISOString(),
-      })
-    ).rejects.toThrow("Não foi possível criar o pedido");
-  });
-  test("should call mockOrder.addOrder method with correct values", async () => {
-    await testInstance.updateRequestById(fakeRequestEntity._id, {
-      ...fakeRequestEntity,
-      status: 10,
-      initDate: subMinutes(new Date(), 4000).toISOString(),
+        updatedById: requester.userId,
+        updatedByRole: requester.role,
+      });
     });
-    expect(mockOrder.addOrder).toHaveBeenCalledWith({
-      name: "pedidoEfetivado",
-      createdById: fakeRequestEntity?.createdById,
-      createdAt: new Date(),
-      percentageAdopted: fakeRequestEntity?.order?.percentageAdopted,
-      paymentForm: fakeRequestEntity?.order?.paymentForm,
-      orderPaidByClient: fakeRequestEntity?.order?.orderPaidByClient,
-      comissionPaidByOwner: fakeRequestEntity?.order?.comissionPaidByOwner,
-      comissionValue: fakeRequestEntity?.order?.comissionValue,
-      totalValue: fakeRequestEntity?.order?.totalValue,
-      ownerId: fakeRequestEntity?.ownerId,
-      clientId: fakeRequestEntity?.clientId,
-      extraCost: fakeRequestEntity?.order?.extraCost,
-      normalCost: fakeRequestEntity?.order?.normalCost,
-      haveFidelity: fakeRequestEntity?.haveFidelity,
-      haveDelivery: fakeRequestEntity?.haveDelivery,
-      professionalId: fakeRequestEntity?.professionalId,
-      pointsUsed: fakeRequestEntity?.order?.pointsUsed,
-      appointmentDate: fakeRequestEntity?.order?.appointmentDate,
-      updatedAt: new Date(),
-      active: true,
+    it("Should not let the client finish, nor cancel as the salon", async () => {
+      await expect(update({ status: 10 }, client)).rejects.toThrow(AccessDeniedError);
+      await expect(update({ status: 2 }, client)).rejects.toThrow(AccessDeniedError);
     });
-    expect(mockOrder.addOrder).toHaveBeenCalledTimes(1);
-  });
-  it("Should throws if was not add recurrence after call addRecurrence of recurrenceRepository when status updated is 0", async () => {
-    mockRecurrence.addRecurrence.mockResolvedValueOnce(null);
-    mockRepo.updateRequest.mockResolvedValueOnce({
-      ...fakeRequestEntity,
-      status: 0,
-      initDate: subMinutes(new Date(), 4000).toISOString(),
+    it("Should not let the salon rate or cancel as the client", async () => {
+      await expect(update({ status: 9 }, owner)).rejects.toThrow(AccessDeniedError);
+      await expect(update({ status: 3 }, professional)).rejects.toThrow(
+        AccessDeniedError
+      );
     });
-    expect(
-      testInstance.updateRequestById(fakeRequestEntity._id, {
-        ...fakeRequestEntity,
-        status: 10,
-        initDate: subMinutes(new Date(), 4000).toISOString(),
-      })
-    ).rejects.toThrow("Não foi possível criar a recorrência");
-  });
-  it("Should throws if was not add recurrence after call addRecurrence of recurrenceRepository when status updated is 6", async () => {
-    mockRecurrence.addRecurrence.mockResolvedValueOnce(null);
-    mockRepo.updateRequest.mockResolvedValueOnce({
-      ...fakeRequestEntity,
-      status: 6,
-      initDate: subMinutes(new Date(), 4000).toISOString(),
+    it("Should find the owner when the request holds the id of the owner's user", async () => {
+      mockOwner.loadOwner.mockImplementation(async (query: any) =>
+        query.fields.createdById
+          ? ({ ...fakeOwnerEntity, createdById: owner.userId } as any)
+          : null
+      );
+      await expect(update({ status: 10 })).resolves.toMatchObject({ status: 10 });
     });
-    expect(
-      testInstance.updateRequestById(fakeRequestEntity._id, {
-        ...fakeRequestEntity,
-        status: 10,
-        initDate: subMinutes(new Date(), 4000).toISOString(),
-      })
-    ).rejects.toThrow("Não foi possível criar a recorrência");
-  });
-  it("Should throws if was not add ride after call addride of rideRepository when status updated is 1", async () => {
-    mockRide.addRide.mockResolvedValueOnce(null);
-    mockRepo.updateRequest.mockResolvedValueOnce({
-      ...fakeRequestEntity,
-      status: 1,
-      initDate: subMinutes(new Date(), 4000).toISOString(),
-    });
-    expect(
-      testInstance.updateRequestById(fakeRequestEntity._id, {
-        ...fakeRequestEntity,
-        status: 10,
-        initDate: subMinutes(new Date(), 4000).toISOString(),
-      })
-    ).rejects.toThrow("Não foi possível criar a corrida");
-  });
-  it("Should throws if was not add ride after call addride of rideRepository when status updated is 7", async () => {
-    mockRide.addRide.mockResolvedValueOnce(null);
-    mockRepo.updateRequest.mockResolvedValueOnce({
-      ...fakeRequestEntity,
-      status: 7,
-      initDate: subMinutes(new Date(), 4000).toISOString(),
-    });
-    expect(
-      testInstance.updateRequestById(fakeRequestEntity._id, {
-        ...fakeRequestEntity,
-        status: 10,
-        initDate: subMinutes(new Date(), 4000).toISOString(),
-      })
-    ).rejects.toThrow("Não foi possível criar a corrida");
-  });
-  it("Should throws if was not add appointment after call addappointment of appointmentRepository when status updated is 1", async () => {
-    mockAppointment.addAppointment.mockResolvedValueOnce(null);
-    mockRepo.updateRequest.mockResolvedValueOnce({
-      ...fakeRequestEntity,
-      status: 1,
-      initDate: subMinutes(new Date(), 4000).toISOString(),
-    });
-    expect(
-      testInstance.updateRequestById(fakeRequestEntity._id, {
-        ...fakeRequestEntity,
-        status: 10,
-        initDate: subMinutes(new Date(), 4000).toISOString(),
-      })
-    ).rejects.toThrow("Não foi possível criar o agendamento");
-  });
-  it("Should throws if was not add Appointment after call addAppointment of AppointmentRepository when status updated is 7", async () => {
-    mockAppointment.addAppointment.mockResolvedValueOnce(null);
-    mockRepo.updateRequest.mockResolvedValueOnce({
-      ...fakeRequestEntity,
-      status: 7,
-      initDate: subMinutes(new Date(), 4000).toISOString(),
-    });
-    expect(
-      testInstance.updateRequestById(fakeRequestEntity._id, {
-        ...fakeRequestEntity,
-        status: 10,
-        initDate: subMinutes(new Date(), 4000).toISOString(),
-      })
-    ).rejects.toThrow("Não foi possível criar o agendamento");
   });
 
-  it("Should throws if was not add appointment after call updateAppointment of appointmentRepository when status updated is 2", async () => {
-    mockAppointment.updateAppointment.mockResolvedValueOnce(null);
-    mockRepo.updateRequest.mockResolvedValueOnce({
-      ...fakeRequestEntity,
-      status: 2,
-      initDate: subMinutes(new Date(), 4000).toISOString(),
+  describe("what an update may change", () => {
+    it("Should call updateRequest over the status that was validated", async () => {
+      await update({ status: 10 });
+      expect(mockRepo.updateRequest).toHaveBeenCalledWith(
+        { fields: { _id: id, status: 1 }, options: {} },
+        {
+          status: 10,
+          updatedAt: new Date(),
+          updatedById: owner.userId,
+          updatedByRole: "owner",
+        }
+      );
+      expect(mockRepo.updateRequest).toHaveBeenCalledTimes(1);
     });
-    expect(
-      testInstance.updateRequestById(fakeRequestEntity._id, {
-        ...fakeRequestEntity,
+    it("Should ignore who takes part in the request", async () => {
+      await update({
         status: 10,
-        initDate: subMinutes(new Date(), 4000).toISOString(),
-      })
-    ).rejects.toThrow("Não foi possível cancelar o agendamento");
-  });
-  it("Should throws if was not add Appointment after call updateAppointment of AppointmentRepository when status updated is 3", async () => {
-    mockAppointment.updateAppointment.mockResolvedValueOnce(null);
-    mockRepo.updateRequest.mockResolvedValueOnce({
-      ...fakeRequestEntity,
-      status: 3,
-      initDate: subMinutes(new Date(), 4000).toISOString(),
-    });
-    expect(
-      testInstance.updateRequestById(fakeRequestEntity._id, {
-        ...fakeRequestEntity,
+        _id: "other",
+        ownerId: "other",
+        clientId: "other",
+        clientUserId: "other",
+        createdById: "other",
+        createdForId: "other",
+        updatedById: "other",
+        initDate: "2020-01-01",
+        order: { totalValue: 10 },
+      });
+      const [, changes] = mockRepo.updateRequest.mock.calls[0];
+      expect(changes).toEqual({
         status: 10,
-        initDate: subMinutes(new Date(), 4000).toISOString(),
-      })
-    ).rejects.toThrow("Não foi possível cancelar o agendamento");
-  });
-  it("Should throws if was not add appointment after call updateAppointment of appointmentRepository when status updated is 5", async () => {
-    mockAppointment.updateAppointment.mockResolvedValueOnce(null);
-    mockRepo.updateRequest.mockResolvedValueOnce({
-      ...fakeRequestEntity,
-      status: 5,
-      initDate: subMinutes(new Date(), 4000).toISOString(),
+        order: { totalValue: 10 },
+        updatedAt: new Date(),
+        updatedById: owner.userId,
+        updatedByRole: "owner",
+      });
     });
-    expect(
-      testInstance.updateRequestById(fakeRequestEntity._id, {
-        ...fakeRequestEntity,
-        status: 10,
-        initDate: subMinutes(new Date(), 4000).toISOString(),
-      })
-    ).rejects.toThrow("Não foi possível cancelar o agendamento");
-  });
-  it("Should throws if was not add Appointment after call updateAppointment of AppointmentRepository when status updated is 6", async () => {
-    mockAppointment.updateAppointment.mockResolvedValueOnce(null);
-    mockRepo.updateRequest.mockResolvedValueOnce({
-      ...fakeRequestEntity,
-      status: 6,
-      initDate: subMinutes(new Date(), 4000).toISOString(),
+    it("Should not let the client set the order or the points", async () => {
+      mockRepo.loadRequest.mockResolvedValue(future);
+      await update({ status: 3, order: { totalValue: 0 }, fidelity: { points: 9 } }, client);
+      const [, changes] = mockRepo.updateRequest.mock.calls[0];
+      expect(changes).not.toHaveProperty("order");
+      expect(changes).not.toHaveProperty("fidelity");
     });
-    expect(
-      testInstance.updateRequestById(fakeRequestEntity._id, {
-        ...fakeRequestEntity,
-        status: 10,
-        initDate: subMinutes(new Date(), 4000).toISOString(),
-      })
-    ).rejects.toThrow("Não foi possível cancelar o agendamento");
-  });
-  it("Should throws if was not add fidelity after call addfidelity of fidelityRepository", async () => {
-    mockFidelity.addFidelity.mockResolvedValueOnce(null);
-    expect(
-      testInstance.updateRequestById(fakeRequestEntity._id, {
-        ...fakeRequestEntity,
-        status: 10,
-        initDate: subMinutes(new Date(), 4000).toISOString(),
-      })
-    ).rejects.toThrow("Erro ao adicionar os pontos de fidelidade pro cliente");
-  });
-  test("should call mockFidelity.addFidelity method with correct values", async () => {
-    await testInstance.updateRequestById(fakeRequestEntity._id, {
-      ...fakeRequestEntity,
-      status: 10,
-      initDate: subMinutes(new Date(), 4000).toISOString(),
+    it("Should refuse a professional of another salon", async () => {
+      mockRepo.loadRequest.mockResolvedValue(future);
+      mockUser.loadUser.mockResolvedValue({
+        ...fakeUserEntity,
+        _id: "other",
+        role: "professional",
+        ownerId: "otherOwnerId",
+      } as any);
+      await expect(update({ status: 1, professionalId: "other" })).rejects.toThrow(
+        new InvalidParamError("professionalId")
+      );
+      expect(mockRepo.updateRequest).not.toHaveBeenCalled();
     });
-    expect(mockFidelity.addFidelity).toHaveBeenCalledWith({
-      active: true,
-      ownerId: fakeRequestEntity?.ownerId,
-      points: fakeRequestEntity?.fidelity?.points,
-      clientId: fakeRequestEntity?.clientId,
-      name: fakeRequestEntity?.name,
-      createdAt: new Date(),
-      updatedAt: new Date(),
-      createdById: fakeRequestEntity?.createdById,
+    it("Should accept another professional of the same salon", async () => {
+      mockRepo.loadRequest.mockResolvedValue(future);
+      mockUser.loadUser.mockResolvedValue({
+        ...fakeUserEntity,
+        _id: "other",
+        role: "professional",
+        ownerId: "ownerId",
+      } as any);
+      await expect(
+        update({ status: 1, professionalId: "other" })
+      ).resolves.toMatchObject({ professionalId: "other" });
     });
-    expect(mockFidelity.addFidelity).toHaveBeenCalledTimes(1);
   });
-  it("Should throws if was not add fidelity after call addfidelity of fidelityRepository STATUS===11", async () => {
-    mockFidelity.addFidelity.mockResolvedValueOnce(null);
-    mockRepo.updateRequest.mockResolvedValueOnce({
-      ...fakeRequestEntity,
-      status: 11,
-      initDate: subMinutes(new Date(), 4000).toISOString(),
+
+  describe("the status flow", () => {
+    it("Should throws if the transition is not allowed", async () => {
+      await expect(update({ status: 7 })).rejects.toThrow("Erro ao atualizar a solicitação");
+      expect(mockRepo.updateRequest).not.toHaveBeenCalled();
     });
-    expect(
-      testInstance.updateRequestById(fakeRequestEntity._id, {
-        ...fakeRequestEntity,
-        status: 10,
-        initDate: subMinutes(new Date(), 4000).toISOString(),
-      })
-    ).rejects.toThrow("Erro ao adicionar os pontos de fidelidade pro cliente");
+    it("Should throws if someone else changed the request in the meantime", async () => {
+      mockRepo.updateRequest.mockResolvedValueOnce(null);
+      await expect(update({ status: 10 })).rejects.toThrow(
+        new ConflictError("Erro ao atualizar a solicitação")
+      );
+      expect(mockOrder.addOrder).not.toHaveBeenCalled();
+    });
+    it("Should throws if loadRequest throws", async () => {
+      mockRepo.loadRequest.mockRejectedValueOnce(new Error("any_error"));
+      await expect(update({ status: 10 })).rejects.toThrow("any_error");
+    });
+    it("Should throws if updateRequest throws", async () => {
+      mockRepo.updateRequest.mockRejectedValueOnce(new Error("any_error"));
+      await expect(update({ status: 10 })).rejects.toThrow("any_error");
+    });
+    it("Should return the request and do nothing when the status is repeated", async () => {
+      mockRepo.loadRequest.mockResolvedValue({ ...past, status: 10 });
+      await expect(update({ status: 10 })).resolves.toEqual({ ...past, status: 10 });
+      expect(mockRepo.updateRequest).not.toHaveBeenCalled();
+      expect(mockOrder.addOrder).not.toHaveBeenCalled();
+    });
+    it("Should write everything in one transaction", async () => {
+      transaction.mockRejectedValueOnce(new Error("rolled_back"));
+      await expect(update({ status: 10 })).rejects.toThrow("rolled_back");
+      expect(mockRepo.updateRequest).not.toHaveBeenCalled();
+      expect(mockOrder.addOrder).not.toHaveBeenCalled();
+    });
   });
-  test("should call mockAppointment.addAppointment method with correct values", async () => {
-    const newfakeRequestEntity = { ...fakeRequestEntity, status: 7 };
-    mockRepo.updateRequest.mockResolvedValueOnce(newfakeRequestEntity);
-    await testInstance.updateRequestById("123", fakeRequestEntity);
-    expect(mockAppointment.addAppointment).toHaveBeenCalledWith({
-      requestId: "123",
-      name: "agendamentoCriado",
-      message: fakeRequestEntity?.message,
-      serviceId: fakeRequestEntity?.serviceId,
-      ownerId: fakeRequestEntity?.ownerId,
-      clientId: fakeRequestEntity?.clientId,
-      status: 1,
-      createdById: fakeRequestEntity?.createdById,
-      read: false,
-      push: false,
-      email: false,
-      active: true,
-      initDate: fakeRequestEntity?.initDate,
-      endDate: fakeRequestEntity?.endDate,
-      createdAt: new Date(),
-      updatedAt: new Date(),
-      cancelled: false,
-      professionalId: fakeRequestEntity?.professionalId,
+
+  describe("booking", () => {
+    beforeEach(() => {
+      mockRepo.loadRequest.mockResolvedValue(future);
     });
-    expect(mockAppointment.addAppointment).toHaveBeenCalledTimes(1);
+    it("should call mockAppointment.addAppointment method with correct values", async () => {
+      await update({ status: 1 });
+      expect(mockAppointment.addAppointment).toHaveBeenCalledWith({
+        requestId: "123",
+        name: "agendamentoCriado",
+        message: future.message,
+        serviceId: future.serviceId,
+        ownerId: future.ownerId,
+        clientId: future.clientId,
+        status: 1,
+        createdById: future.createdById,
+        read: false,
+        push: false,
+        email: false,
+        active: true,
+        initDate: future.initDate,
+        endDate: future.endDate,
+        createdAt: new Date(),
+        updatedAt: new Date(),
+        cancelled: false,
+        professionalId: future.professionalId,
+      });
+      expect(mockAppointment.addAppointment).toHaveBeenCalledTimes(1);
+    });
+    it("Should check the time that will be booked, ignoring the request itself", async () => {
+      const initDate = addDays(new Date(), 5);
+      const endDate = addDays(new Date(), 6);
+      await update({ status: 5, initDate, endDate });
+      expect(validateAvailableTimes).toHaveBeenCalledWith({
+        initDate,
+        endDate,
+        professionalId: future.professionalId,
+        ownerId: future.ownerId,
+        serviceId: future.serviceId,
+        ignoredRequestId: id,
+      });
+    });
+    it("Should deny (4) a confirmation when the time is not available", async () => {
+      validateAvailableTimes.mockResolvedValue(false);
+      await expect(update({ status: 1 })).resolves.toMatchObject({ status: 4 });
+      expect(mockAppointment.addAppointment).not.toHaveBeenCalled();
+    });
+    it("Should deny (4) a confirmation that lost the slot at the write", async () => {
+      mockAppointment.addAppointment.mockRejectedValueOnce(new ConflictError());
+      await expect(update({ status: 1 })).resolves.toMatchObject({ status: 4 });
+      expect(transaction).toHaveBeenCalledTimes(2);
+      expect(mockAppointment.addAppointment).toHaveBeenCalledTimes(1);
+    });
+    it("Should refuse a reschedule when the time is not available", async () => {
+      validateAvailableTimes.mockResolvedValue(false);
+      await expect(update({ status: 5 })).rejects.toThrow(
+        new InvalidParamError("initDate")
+      );
+      expect(mockRepo.updateRequest).not.toHaveBeenCalled();
+    });
+    it("Should throws if a confirmed reschedule lost the slot at the write", async () => {
+      mockRepo.loadRequest.mockResolvedValue({ ...future, status: 5 });
+      mockAppointment.addAppointment.mockRejectedValueOnce(new ConflictError());
+      await expect(update({ status: 7 }, client)).rejects.toThrow("Horário indisponível");
+    });
+    it("Should throws if was not add appointment after call addappointment", async () => {
+      mockAppointment.addAppointment.mockResolvedValueOnce(null);
+      await expect(update({ status: 1 })).rejects.toThrow(
+        "Não foi possível criar o agendamento"
+      );
+    });
+    it("Should rethrow an unexpected error of addappointment", async () => {
+      mockAppointment.addAppointment.mockRejectedValueOnce(new Error("any_error"));
+      await expect(update({ status: 1 })).rejects.toThrow("any_error");
+    });
+    it("Should throws if was not add ride after call addride of rideRepository", async () => {
+      mockRide.addRide.mockResolvedValueOnce(null);
+      await expect(update({ status: 1 })).rejects.toThrow(
+        "Não foi possível criar a corrida"
+      );
+    });
+    test("should call mockRide.addRide method with correct values", async () => {
+      await update({ status: 1 });
+      expect(mockRide.addRide).toHaveBeenCalledWith({
+        createdAt: new Date(),
+        name: "corridaCriada",
+        createdById: fakeRequestEntity?.createdById,
+        driverUserType: fakeRequestEntity?.ride?.driverUserType,
+        origin: fakeRequestEntity?.ride?.origin,
+        destiny: fakeRequestEntity?.ride?.destiny,
+        distance: fakeRequestEntity?.ride?.distance,
+        distanceTime: fakeRequestEntity?.ride?.distanceTime,
+        maxCostEstimated: fakeRequestEntity?.ride?.maxCostEstimated,
+        minCostEstimated: fakeRequestEntity?.ride?.minCostEstimated,
+        finalCost: fakeRequestEntity?.ride?.finalCost,
+        costDefinedByOwner: fakeRequestEntity?.ride?.costDefinedByOwner,
+        initDate: fakeRequestEntity?.ride?.initDate,
+        endDateEstimated: fakeRequestEntity?.ride?.endDateEstimated,
+        endDate: fakeRequestEntity?.ride?.endDate,
+        status: 0,
+        requestId: "123",
+        updatedAt: new Date(),
+        active: true,
+      });
+      expect(mockRide.addRide).toHaveBeenCalledTimes(1);
+    });
+    test("should call mockRecurrence.addRecurrence method with correct values", async () => {
+      await update({ status: 6 }, client);
+      expect(mockRecurrence.addRecurrence).toHaveBeenCalledWith({
+        createdAt: new Date(),
+        type: fakeRequestEntity?.recurrence?.type,
+        createdById: fakeRequestEntity?.createdById,
+        accept: false,
+        appointmentsWasInserted: false,
+        initDate: future.initDate,
+        endDate: future.endDate,
+        professionalId: fakeRequestEntity?.professionalId,
+        clientId: fakeRequestEntity?.clientId,
+        serviceId: fakeRequestEntity?.serviceId,
+        ownerId: fakeRequestEntity?.ownerId,
+        frequency: fakeRequestEntity?.recurrence?.frequency,
+        requestId: "123",
+        name: "recorrenciaCriada",
+        updatedAt: new Date(),
+        active: true,
+      });
+      expect(mockRecurrence.addRecurrence).toHaveBeenCalledTimes(1);
+    });
+    it("Should throws if was not add recurrence", async () => {
+      mockRecurrence.addRecurrence.mockResolvedValueOnce(null);
+      await expect(update({ status: 6 }, client)).rejects.toThrow(
+        "Não foi possível criar a recorrência"
+      );
+    });
   });
-  test("should call mockRecurrence.addRecurrence method with correct values", async () => {
-    const newfakeRequestEntity = { ...fakeRequestEntity, status: 6 };
-    mockRepo.updateRequest.mockResolvedValueOnce(newfakeRequestEntity);
-    await testInstance.updateRequestById("123", fakeRequestEntity);
-    expect(mockRecurrence.addRecurrence).toHaveBeenCalledWith({
-      createdAt: new Date(),
-      type: fakeRequestEntity?.recurrence?.type,
-      createdById: fakeRequestEntity?.createdById,
-      accept: false,
-      appointmentsWasInserted: false,
-      initDate: fakeRequestEntity?.initDate,
-      endDate: fakeRequestEntity?.endDate,
-      professionalId: fakeRequestEntity?.professionalId,
-      clientId: fakeRequestEntity?.clientId,
-      serviceId: fakeRequestEntity?.serviceId,
-      ownerId: fakeRequestEntity?.ownerId,
-      frequency: fakeRequestEntity?.recurrence?.frequency,
-      requestId: "123",
-      name: "recorrenciaCriada",
-      updatedAt: new Date(),
-      active: true,
+
+  describe("cancelling", () => {
+    beforeEach(() => {
+      mockRepo.loadRequest.mockResolvedValue({ ...future, status: 1 });
     });
-    expect(mockRecurrence.addRecurrence).toHaveBeenCalledTimes(1);
+    it.each([
+      ["owner", owner, 2],
+      ["professional", professional, 2],
+      ["client", client, 3],
+    ])("Should cancel the appointment of the request as %s", async (_n, who, status) => {
+      await expect(testInstance.cancelRequestById(id, who)).resolves.toMatchObject({
+        status,
+        cancelledAt: new Date(),
+      });
+      expect(mockAppointment.loadAppointment).toHaveBeenCalledWith({
+        fields: { requestId: id, active: true },
+        options: {},
+      });
+      expect(mockAppointment.updateAppointment).toHaveBeenCalledWith(
+        { fields: { _id: fakeAppointmentEntity._id }, options: {} },
+        {
+          status,
+          cancelled: true,
+          active: false,
+          cancelledAt: new Date(),
+          updatedAt: new Date(),
+          cancelledById: who.userId,
+        }
+      );
+    });
+    it("Should refuse someone who is not part of the request", async () => {
+      await expect(testInstance.cancelRequestById(id, outsider)).rejects.toThrow(
+        AccessDeniedError
+      );
+      expect(mockAppointment.updateAppointment).not.toHaveBeenCalled();
+    });
+    it("Should have no effect when repeated, by any side", async () => {
+      const cancelled = { ...future, status: 3 };
+      mockRepo.loadRequest.mockResolvedValue(cancelled);
+      mockAppointment.loadAppointment.mockResolvedValue(null);
+      await expect(testInstance.cancelRequestById(id, client)).resolves.toBe(cancelled);
+      await expect(testInstance.cancelRequestById(id, owner)).resolves.toBe(cancelled);
+      expect(mockRepo.updateRequest).not.toHaveBeenCalled();
+      expect(mockAppointment.updateAppointment).not.toHaveBeenCalled();
+    });
+    it("Should free an appointment left active by an old cancellation", async () => {
+      mockRepo.loadRequest.mockResolvedValue({ ...future, status: 3 });
+      await testInstance.cancelRequestById(id, client);
+      expect(mockAppointment.updateAppointment).toHaveBeenCalledTimes(1);
+    });
+    it.each([
+      [2, owner],
+      [3, client],
+      [5, owner],
+      [6, client],
+    ])("Should throws if the appointment was not cancelled (%s)", async (status, who) => {
+      mockAppointment.updateAppointment.mockResolvedValueOnce(null);
+      await expect(update({ status }, who)).rejects.toThrow(
+        "Não foi possível cancelar o agendamento"
+      );
+    });
   });
-  test("should call mockRide.addRide method with correct values", async () => {
-    const newfakeRequestEntity = { ...fakeRequestEntity, status: 1 };
-    mockRepo.updateRequest.mockResolvedValueOnce(newfakeRequestEntity);
-    await testInstance.updateRequestById("123", fakeRequestEntity);
-    expect(mockRide.addRide).toHaveBeenCalledWith({
-      createdAt: new Date(),
-      name: "corridaCriada",
-      createdById: fakeRequestEntity?.createdById,
-      driverUserType: fakeRequestEntity?.ride?.driverUserType,
-      origin: fakeRequestEntity?.ride?.origin,
-      destiny: fakeRequestEntity?.ride?.destiny,
-      distance: fakeRequestEntity?.ride?.distance,
-      distanceTime: fakeRequestEntity?.ride?.distanceTime,
-      maxCostEstimated: fakeRequestEntity?.ride?.maxCostEstimated,
-      minCostEstimated: fakeRequestEntity?.ride?.minCostEstimated,
-      finalCost: fakeRequestEntity?.ride?.finalCost,
-      costDefinedByOwner: fakeRequestEntity?.ride?.costDefinedByOwner,
-      initDate: fakeRequestEntity?.ride?.initDate,
-      endDateEstimated: fakeRequestEntity?.ride?.endDateEstimated,
-      endDate: fakeRequestEntity?.ride?.endDate,
-      status: 0,
-      requestId: "123",
-      updatedAt: new Date(),
-      active: true,
+
+  describe("finishing the service", () => {
+    it("should count the appointment once for each user", async () => {
+      await update({ status: 10 });
+      expect(mockUser.incrementAppointmentsTotal.mock.calls).toEqual([
+        [{ fields: { _id: professional.userId }, options: {} }],
+        [{ fields: { _id: owner.userId }, options: {} }],
+        [{ fields: { _id: client.userId }, options: {} }],
+      ]);
     });
-    expect(mockRide.addRide).toHaveBeenCalledTimes(1);
+    it("should count once when the owner is the professional", async () => {
+      mockRepo.loadRequest.mockResolvedValue({ ...past, professionalId: owner.userId });
+      await update({ status: 10 });
+      expect(mockUser.incrementAppointmentsTotal).toHaveBeenCalledTimes(2);
+    });
+    it("should call incrementAppointmentsTotal of service and client with correct values", async () => {
+      await update({ status: 10 });
+      expect(mockService.incrementAppointmentsTotal).toHaveBeenCalledWith({
+        fields: { _id: fakeRequestEntity?.serviceId },
+        options: {},
+      });
+      expect(mockService.incrementAppointmentsTotal).toHaveBeenCalledTimes(1);
+      expect(mockClient.incrementAppointmentsTotal).toHaveBeenCalledWith({
+        fields: { _id: fakeRequestEntity?.clientId },
+        options: {},
+      });
+      expect(mockClient.incrementAppointmentsTotal).toHaveBeenCalledTimes(1);
+    });
+    it("Should not write anything when the owner is not found", async () => {
+      mockOwner.loadOwner.mockResolvedValue(null);
+      await expect(update({ status: 10 }, professional)).rejects.toThrow(ConflictError);
+      expect(mockRepo.updateRequest).not.toHaveBeenCalled();
+      expect(mockOrder.addOrder).not.toHaveBeenCalled();
+    });
+    it("Should throws if was not increment the total of the service", async () => {
+      mockService.incrementAppointmentsTotal.mockResolvedValueOnce(null);
+      await expect(update({ status: 10 })).rejects.toThrow(
+        "Erro ao incrementar o total de agendamentos da tabela service"
+      );
+    });
+    it("Should throws if was not increment the total of the client", async () => {
+      mockClient.incrementAppointmentsTotal.mockResolvedValueOnce(null);
+      await expect(update({ status: 10 })).rejects.toThrow(
+        "Erro ao incrementar o total de agendamentos da tabela client para client"
+      );
+    });
+    it.each([
+      ["professional", 0],
+      ["owner", 1],
+      ["client", 2],
+    ])("Should throws if was not increment the total of the %s", async (party, before) => {
+      for (let i = 0; i < before; i++) {
+        mockUser.incrementAppointmentsTotal.mockResolvedValueOnce(fakeUserEntity as any);
+      }
+      mockUser.incrementAppointmentsTotal.mockResolvedValueOnce(null);
+      await expect(update({ status: 10 })).rejects.toThrow(
+        `Erro ao incrementar o total de agendamentos da tabela user para ${party}`
+      );
+    });
+    it("Should throws if was not add order after call addOrder of orderRepository", async () => {
+      mockOrder.addOrder.mockResolvedValueOnce(null);
+      await expect(update({ status: 10 })).rejects.toThrow(
+        "Não foi possível criar o pedido"
+      );
+    });
+    test("should call mockOrder.addOrder method with correct values", async () => {
+      await update({ status: 10 });
+      expect(mockOrder.addOrder).toHaveBeenCalledWith({
+        requestId: id,
+        name: "pedidoEfetivado",
+        createdById: fakeRequestEntity?.createdById,
+        createdAt: new Date(),
+        percentageAdopted: fakeRequestEntity?.order?.percentageAdopted,
+        paymentForm: fakeRequestEntity?.order?.paymentForm,
+        orderPaidByClient: fakeRequestEntity?.order?.orderPaidByClient,
+        comissionPaidByOwner: fakeRequestEntity?.order?.comissionPaidByOwner,
+        comissionValue: fakeRequestEntity?.order?.comissionValue,
+        totalValue: fakeRequestEntity?.order?.totalValue,
+        ownerId: fakeRequestEntity?.ownerId,
+        clientId: fakeRequestEntity?.clientId,
+        extraCost: fakeRequestEntity?.order?.extraCost,
+        normalCost: fakeRequestEntity?.order?.normalCost,
+        haveFidelity: fakeRequestEntity?.haveFidelity,
+        haveDelivery: fakeRequestEntity?.haveDelivery,
+        professionalId: fakeRequestEntity?.professionalId,
+        pointsUsed: fakeRequestEntity?.order?.pointsUsed,
+        appointmentDate: fakeRequestEntity?.order?.appointmentDate,
+        updatedAt: new Date(),
+        active: true,
+      });
+      expect(mockOrder.addOrder).toHaveBeenCalledTimes(1);
+    });
+    test("should call mockFidelity.addFidelity method with correct values", async () => {
+      await update({ status: 10 });
+      expect(mockFidelity.addFidelity).toHaveBeenCalledWith({
+        active: true,
+        requestId: id,
+        ownerId: fakeRequestEntity?.ownerId,
+        points: fakeRequestEntity?.fidelity?.points,
+        clientId: fakeRequestEntity?.clientId,
+        name: fakeRequestEntity?.name,
+        createdAt: new Date(),
+        updatedAt: new Date(),
+        createdById: fakeRequestEntity?.createdById,
+      });
+      expect(mockFidelity.addFidelity).toHaveBeenCalledTimes(1);
+    });
+    it("Should throws if was not add fidelity after call addfidelity", async () => {
+      mockFidelity.addFidelity.mockResolvedValueOnce(null);
+      await expect(update({ status: 10 })).rejects.toThrow(
+        "Erro ao adicionar os pontos de fidelidade pro cliente"
+      );
+    });
+    it("Should not pay the points again when the client rates the service", async () => {
+      mockRepo.loadRequest.mockResolvedValue({ ...past, status: 10 });
+      await expect(update({ status: 11 }, client)).resolves.toMatchObject({ status: 11 });
+      expect(mockFidelity.addFidelity).not.toHaveBeenCalled();
+      expect(mockOrder.addOrder).not.toHaveBeenCalled();
+    });
   });
 });

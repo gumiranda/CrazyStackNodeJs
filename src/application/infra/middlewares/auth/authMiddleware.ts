@@ -12,8 +12,6 @@ import { Middleware } from "@/application/infra/contracts";
 import { LoadUser } from "@/slices/user/useCases";
 import { AccessDeniedError } from "@/application/errors";
 import { env } from "@/application/infra/config";
-import { ObjectId } from "mongodb";
-import { whiteLabel } from "@/application/infra/config/whiteLabel";
 
 export class AuthMiddleware implements Middleware {
   constructor(
@@ -34,17 +32,19 @@ export class AuthMiddleware implements Middleware {
         const [, accessToken] = authHeader?.split?.(" ") ?? [];
         if (accessToken) {
           const decoded = await this.verifyToken(accessToken, env.jwtSecret);
-          if (!decoded) {
+          if (!decoded?._id) {
             return unauthorized();
           }
-          const { _id } = decoded;
-          const user: any = await this.loadUser(getQuery({ roles: this.roles, _id }));
+          const user: any = await this.loadUser({
+            fields: { _id: decoded._id },
+            options: { projection: { password: 0 } },
+          });
           const payday = user?.payDay || user?.payday;
-
-          if (user && payday) {
+          // The role comes from the stored user, whatever the database: never from the token
+          if (user && payday && this.roles.includes(user.role)) {
             const daysToNextPayment = calculateDaysToNextPayment(payday);
-            if (-30 < daysToNextPayment || user?.role !== "owner") {
-              return ok({ userId: user?._id, userLogged: user, daysToNextPayment });
+            if (-30 < daysToNextPayment || user.role !== "owner") {
+              return ok({ userId: user._id, userLogged: user, daysToNextPayment });
             }
           }
         }
@@ -55,21 +55,3 @@ export class AuthMiddleware implements Middleware {
     }
   }
 }
-const getQuery = ({ roles, _id }: any) => {
-  if (whiteLabel.database !== "mongodb") {
-    return {
-      fields: {
-        _id,
-      },
-      options: { projection: { password: 0 } },
-    };
-  }
-  const query = {
-    fields: {
-      _id: new ObjectId(_id),
-      role: { $in: roles },
-    },
-    options: { projection: { password: 0 } },
-  };
-  return query;
-};

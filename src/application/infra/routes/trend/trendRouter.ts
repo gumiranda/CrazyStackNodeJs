@@ -1,4 +1,4 @@
-import { authLogged } from "@/application/infra/middlewares";
+import { authAdmin, authLogged } from "@/application/infra/middlewares";
 import {
   addTrendAdapter,
   loadTrendAdapter,
@@ -16,14 +16,22 @@ import {
 
 async function trend(fastify: any, options: any) {
   fastify.addHook("preHandler", authLogged());
-  fastify.post("/trend/add", addTrendPostSchema, addTrendAdapter());
-  fastify.get("/trend/load", loadTrendGetSchema, loadTrendAdapter());
-  fastify.get(
-    "/trend/loadByPage",
-    loadTrendByPageGetSchema,
-    loadTrendByPageAdapter()
+  fastify.post(
+    "/trend/add",
+    { ...addTrendPostSchema, preHandler: authAdmin() },
+    addTrendAdapter()
   );
-  fastify.delete("/trend/delete", deleteTrendSchema, deleteTrendAdapter());
-  fastify.patch("/trend/update", updateTrendSchema, updateTrendAdapter());
+  fastify.get("/trend/load", loadTrendGetSchema, loadTrendAdapter());
+  fastify.get("/trend/loadByPage", loadTrendByPageGetSchema, loadTrendByPageAdapter());
+  fastify.delete(
+    "/trend/delete",
+    { ...deleteTrendSchema, preHandler: authAdmin() },
+    deleteTrendAdapter()
+  );
+  fastify.patch(
+    "/trend/update",
+    { ...updateTrendSchema, preHandler: authAdmin() },
+    updateTrendAdapter()
+  );
 }
 export { trend };

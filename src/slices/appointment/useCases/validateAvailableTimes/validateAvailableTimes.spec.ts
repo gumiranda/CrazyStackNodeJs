@@ -31,7 +31,8 @@ describe("ValidateAvailableTimes", () => {
   let userRepository: MockProxy<LoadUserRepository>;
   let ownerRepository: MockProxy<LoadOwnerRepository>;
   beforeAll(async () => {
-    MockDate.set(new Date());
+    // The day of the fake appointments: a time in the past is never available
+    MockDate.set(new Date("2021-10-14T03:00:00.000Z"));
     loadAvailableTimesRepository = mock();
     serviceRepository = mock();
     userRepository = mock();
@@ -129,5 +130,45 @@ describe("ValidateAvailableTimes", () => {
       endDate: "2021-10-14T04:30:00.000Z",
     });
     expect(appointment).toBe(false);
+  });
+  describe("with one appointment from 14:00 to 15:00", () => {
+    const at = (time: string) => `2021-10-14T${time}:00.000Z`;
+    const isAvailable = (init: string, end: string) =>
+      validateAvailableTimes(
+        jest.fn().mockResolvedValue({
+          timeAvailable: [{ available: true, time: at("13:00") }],
+          timeAvailableProfessional: [
+            { initDate: at("11:00"), endDate: at("14:00") },
+            { initDate: at("15:00"), endDate: at("21:00") },
+          ],
+        })
+      )({
+        professionalId: "fakeUserId",
+        serviceId: "fakeServiceId",
+        ownerId: "fakeOwnerId",
+        initDate: at(init),
+        endDate: at(end),
+      });
+    it.each([
+      ["the same interval", "14:00", "15:00"],
+      ["a partial overlap at the start", "13:30", "14:30"],
+      ["a partial overlap at the end", "14:30", "15:30"],
+      ["an interval inside it", "14:10", "14:20"],
+      ["an interval around it, from an available time", "13:00", "21:00"],
+      ["a time outside the business hours", "20:30", "21:30"],
+    ])("should refuse %s", async (_name, init, end) => {
+      await expect(isAvailable(init, end)).resolves.toBe(false);
+    });
+    it.each([
+      ["right before", "13:00", "14:00"],
+      ["right after", "15:00", "16:00"],
+    ])("should accept the interval %s", async (_name, init, end) => {
+      await expect(isAvailable(init, end)).resolves.toBe(true);
+    });
+    it("should refuse a time that has passed", async () => {
+      MockDate.set(new Date(at("16:00")));
+      await expect(isAvailable("15:00", "16:00")).resolves.toBe(false);
+      MockDate.set(new Date(at("03:00")));
+    });
   });
 });

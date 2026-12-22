@@ -101,6 +101,7 @@ const updateFollowResponse = {
 };
 const updateFollowBody = {
   type: "object",
+  additionalProperties: false,
   properties: {
     userId: { type: "string" },
   },

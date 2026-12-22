@@ -103,6 +103,7 @@ const updateTweetlikeResponse = {
 };
 const updateTweetlikeBody = {
   type: "object",
+  additionalProperties: false,
   properties: {
     userSlug: { type: "string" },
     tweetId: { type: "string" },

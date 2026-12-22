@@ -39,6 +39,7 @@ describe("AddRequestController", () => {
     const result = await testInstance.execute({
       body: fakeRequestEntity,
       userId: fakeUserEntity?._id,
+      userLogged: fakeUserEntity,
     });
     expect(result).toEqual(
       ok({
@@ -46,10 +47,10 @@ describe("AddRequestController", () => {
         createdById: fakeUserEntity?._id,
       })
     );
-    expect(addRequest).toHaveBeenCalledWith({
-      ...fakeRequestEntity,
-      createdById: fakeUserEntity?._id,
-    });
+    expect(addRequest).toHaveBeenCalledWith(
+      { ...fakeRequestEntity, createdById: fakeUserEntity?._id },
+      { userId: fakeUserEntity?._id, role: fakeUserEntity?.role }
+    );
     expect(addRequest).toHaveBeenCalledTimes(1);
   });
   test("should throws if addRequest throw", async () => {

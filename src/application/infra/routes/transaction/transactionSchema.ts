@@ -90,6 +90,7 @@ const updateTransactionResponse = {
 };
 const updateTransactionBody = {
   type: "object",
+  additionalProperties: false,
   properties: {
     name: { type: "string" },
   },

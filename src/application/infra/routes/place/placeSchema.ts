@@ -155,6 +155,7 @@ const updatePlaceResponse = {
 };
 const updatePlaceBody = {
   type: "object",
+  additionalProperties: false,
   properties: {
     name: { type: "string" },
     categoryPlaceId: { type: "string" },

@@ -224,6 +224,7 @@ const updateMapRouteResponse = {
 };
 const updateMapRouteBody = {
   type: "object",
+  additionalProperties: false,
   required: ["name", "source_id", "destination_id"],
   properties: {
     name: { type: "string" },

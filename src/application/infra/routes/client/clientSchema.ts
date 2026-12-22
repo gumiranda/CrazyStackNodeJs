@@ -108,6 +108,7 @@ const updateClientResponse = {
 };
 const updateClientBody = {
   type: "object",
+  additionalProperties: false,
   properties: {
     name: { type: "string" },
     phone: { type: "string" },

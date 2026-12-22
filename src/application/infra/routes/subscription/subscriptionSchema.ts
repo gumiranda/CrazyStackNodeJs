@@ -190,6 +190,7 @@ const updateSubscriptionResponse = {
 };
 const updateSubscriptionBody = {
   type: "object",
+  additionalProperties: false,
   properties: {
     name: { type: "string" },
     comment: { type: "string" },

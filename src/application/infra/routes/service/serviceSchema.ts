@@ -143,6 +143,7 @@ const updateServiceResponse = {
 };
 const updateServiceBody = {
   type: "object",
+  additionalProperties: false,
   properties: {
     name: { type: "string" },
     description: { type: "string" },

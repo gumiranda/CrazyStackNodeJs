@@ -5,6 +5,7 @@ import {
   Validation,
   badRequest,
   ok,
+  sameId,
 } from "@/application/helpers";
 import { Controller } from "@/application/infra/contracts";
 import { UpdateUser } from "@/slices/user/useCases";
@@ -40,7 +41,9 @@ export class UpdateUserController extends Controller {
       { fields: query, options: {} },
       httpRequest?.body
     );
-    if (userUpdated) {
+    // Nobody created an owner that signed up: they may still update their own profile.
+    // Any other id that was not found stays untouched, and so does the profile.
+    if (userUpdated || !sameId(httpRequest?.query?._id, httpRequest?.userId)) {
       return ok(userUpdated);
     }
     const myUserUpdated = await this.updateUser(

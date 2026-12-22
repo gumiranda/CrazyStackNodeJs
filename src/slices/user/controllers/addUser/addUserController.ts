@@ -21,6 +21,8 @@ export class AddUserController extends Controller {
     const userCreated = await this.addUser({
       ...httpRequest?.body,
       createdById: httpRequest?.userId,
+      myOwnerId: httpRequest?.userId,
+      ownerId: httpRequest?.userLogged?.ownerId,
     });
     return ok(userCreated);
   }

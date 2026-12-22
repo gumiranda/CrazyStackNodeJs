@@ -1,4 +1,4 @@
-import { authLogged } from "@/application/infra/middlewares";
+import { authLogged, authOwner } from "@/application/infra/middlewares";
 import {
   addUserAdapter,
   loadUserAdapter,
@@ -23,11 +23,19 @@ async function user(fastify: any) {
   //   fastify.addHook("preHandler", preHandlerRedis("user", ["loadByPage"]));
   //   fastify.addHook("onSend", onSendRedis("user", 120, ["loadByPage"]));
   // }
-  fastify.post("/user/add", addUserPostSchema, addUserAdapter());
+  fastify.post(
+    "/user/add",
+    { ...addUserPostSchema, preHandler: authOwner() },
+    addUserAdapter()
+  );
   fastify.get("/user/load", loadUserGetSchema, loadUserAdapter());
   fastify.get("/user/loadByPage", loadUserByPageGetSchema, loadUserByPageAdapter());
   fastify.get("/user/loadByGeoNear", loadUserByGeoNearSchema, loadUserByGeoNearAdapter());
-  fastify.delete("/user/delete", deleteUserSchema, deleteUserAdapter());
+  fastify.delete(
+    "/user/delete",
+    { ...deleteUserSchema, preHandler: authOwner() },
+    deleteUserAdapter()
+  );
   fastify.patch("/user/update", updateUserSchema, updateUserAdapter());
 }
 export { user };

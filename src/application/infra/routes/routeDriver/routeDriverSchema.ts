@@ -104,6 +104,7 @@ const queryStringJsonUpdateRouteDriverSchema = {
 
 const updateRouteDriverBody = {
   type: "object",
+  additionalProperties: false,
   properties: {
     name: { type: "string" },
     status: { type: "string" },
