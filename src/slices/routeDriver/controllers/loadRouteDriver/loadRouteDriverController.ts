@@ -5,6 +5,7 @@ import {
   Validation,
   badRequest,
   ok,
+  scopeToUser,
 } from "@/application/helpers";
 import { Controller } from "@/application/infra/contracts";
 import { LoadRouteDriver } from "@/slices/routeDriver/useCases";
@@ -22,7 +23,7 @@ export class LoadRouteDriverController extends Controller {
       return badRequest(errors);
     }
     const routeDriverLoaded = await this.loadRouteDriver({
-      fields: httpRequest?.query,
+      fields: scopeToUser(httpRequest, httpRequest?.query),
       options: {},
     });
     return ok(routeDriverLoaded);

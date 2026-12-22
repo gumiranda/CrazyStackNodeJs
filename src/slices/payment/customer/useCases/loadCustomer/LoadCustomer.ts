@@ -17,7 +17,10 @@ export const loadCustomer: LoadCustomerSignature =
     updateCustomer: UpdateCustomer
   ) =>
   async (query: Query) => {
-    const response = await paymentProvider.getCustomer(query?.fields?.correlationID);
+    // The gateway knows nothing about our users: check the owner before calling it.
+    const customer = await loadCustomerRepository.loadCustomer(query);
+    if (!customer?.correlationID) return null;
+    const response = await paymentProvider.getCustomer(customer.correlationID);
     if (!response?.customer) return null;
     await updateCustomer(query, { ...response.customer });
     return loadCustomerRepository.loadCustomer(query);

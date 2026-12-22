@@ -13,6 +13,7 @@ import {
   deleteRatingResultSchema,
   updateRatingResultSchema,
   loadRatingResultByPageGetSchema,
+  loadAverageRatingResultGetSchema,
 } from "./ratingResultSchema";
 
 async function ratingResult(fastify: any, options: any) {
@@ -24,7 +25,11 @@ async function ratingResult(fastify: any, options: any) {
     loadRatingResultByPageGetSchema,
     loadRatingResultByPageAdapter()
   );
-  fastify.get("/ratingResult/loadAverage", loadAverageRatingResultAdapter());
+  fastify.get(
+    "/ratingResult/loadAverage",
+    loadAverageRatingResultGetSchema,
+    loadAverageRatingResultAdapter()
+  );
   fastify.delete(
     "/ratingResult/delete",
     deleteRatingResultSchema,

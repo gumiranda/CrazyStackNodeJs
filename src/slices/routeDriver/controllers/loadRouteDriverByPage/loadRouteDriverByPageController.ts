@@ -5,6 +5,7 @@ import {
   Validation,
   badRequest,
   ok,
+  scopeToUser,
 } from "@/application/helpers";
 import { Controller } from "@/application/infra/contracts";
 import { LoadRouteDriverByPage } from "@/slices/routeDriver/useCases";
@@ -27,7 +28,7 @@ export class LoadRouteDriverByPageController extends Controller {
       typeSort = "asc",
       ...rest
     } = httpRequest?.query || {};
-    const fields = rest;
+    const fields = scopeToUser(httpRequest, rest);
     const sort = { [sortBy]: typeSort === "asc" ? 1 : -1 };
     const options = { sort, page };
     const routeDriverLoaded = await this.loadRouteDriverByPage({

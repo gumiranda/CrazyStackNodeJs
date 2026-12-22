@@ -1,4 +1,5 @@
 import { idSchema } from "@/application/types/id";
+import { listFilters, listQuerySchema } from "../listQuerySchema";
 
 const bodyAddCategoryJsonSchema = {
   type: "object",
@@ -36,6 +37,7 @@ export const addCategoryPostSchema = {
 
 const queryStringJsonLoadCategorySchema = {
   type: "object",
+  additionalProperties: false,
   properties: {
     _id: idSchema,
   },
@@ -64,6 +66,7 @@ export const loadCategoryGetSchema = {
 const deleteCategoryResponse = { type: "boolean" };
 const queryStringJsonDeleteCategorySchema = {
   type: "object",
+  additionalProperties: false,
   properties: {
     _id: idSchema,
   },
@@ -81,6 +84,7 @@ export const deleteCategorySchema = {
 };
 const queryStringJsonUpdateCategorySchema = {
   type: "object",
+  additionalProperties: false,
   properties: {
     _id: idSchema,
   },
@@ -113,15 +117,7 @@ export const updateCategorySchema = {
     },
   },
 };
-const queryStringJsonLoadCategoryByPageSchema = {
-  type: "object",
-  properties: {
-    page: { type: "integer", minimum: 1 },
-    sortBy: { type: "string" },
-    typeSort: { type: "string" },
-  },
-  required: ["page"],
-};
+const queryStringJsonLoadCategoryByPageSchema = listQuerySchema(listFilters.Category);
 const loadCategoryByPageResponse = {
   type: "object",
   properties: {

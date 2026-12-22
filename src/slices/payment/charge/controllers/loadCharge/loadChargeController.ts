@@ -5,6 +5,7 @@ import {
   Validation,
   badRequest,
   ok,
+  scopeToUser,
 } from "@/application/helpers";
 import { Controller } from "@/application/infra/contracts";
 import { LoadCharge } from "@/slices/payment/charge/useCases";
@@ -22,7 +23,7 @@ export class LoadChargeController extends Controller {
       return badRequest(errors);
     }
     const chargeLoaded = await this.loadCharge({
-      fields: httpRequest?.query,
+      fields: scopeToUser(httpRequest, httpRequest?.query),
       options: {},
     });
     return ok(chargeLoaded);

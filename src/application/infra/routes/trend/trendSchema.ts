@@ -1,4 +1,5 @@
 import { idSchema } from "@/application/types/id";
+import { listFilters, listQuerySchema } from "../listQuerySchema";
 
 const bodyAddTrendJsonSchema = {
   type: "object",
@@ -34,6 +35,7 @@ export const addTrendPostSchema = {
 
 const queryStringJsonLoadTrendSchema = {
   type: "object",
+  additionalProperties: false,
   properties: {
     _id: idSchema,
   },
@@ -61,6 +63,7 @@ export const loadTrendGetSchema = {
 const deleteTrendResponse = { type: "boolean" };
 const queryStringJsonDeleteTrendSchema = {
   type: "object",
+  additionalProperties: false,
   properties: {
     _id: idSchema,
   },
@@ -78,6 +81,7 @@ export const deleteTrendSchema = {
 };
 const queryStringJsonUpdateTrendSchema = {
   type: "object",
+  additionalProperties: false,
   properties: {
     _id: idSchema,
   },
@@ -108,15 +112,7 @@ export const updateTrendSchema = {
     },
   },
 };
-const queryStringJsonLoadTrendByPageSchema = {
-  type: "object",
-  properties: {
-    page: { type: "integer", minimum: 1 },
-    sortBy: { type: "string" },
-    typeSort: { type: "string" },
-  },
-  required: ["page"],
-};
+const queryStringJsonLoadTrendByPageSchema = listQuerySchema(listFilters.Trend);
 const loadTrendByPageResponse = {
   type: "object",
   properties: {

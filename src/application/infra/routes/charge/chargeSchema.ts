@@ -1,4 +1,5 @@
 import { idSchema } from "@/application/types/id";
+import { listFilters, listQuerySchema } from "../listQuerySchema";
 
 const PAGARME_ORDER = {
   type: "object",
@@ -114,6 +115,7 @@ export const addChargePostSchema = {
 
 const queryStringJsonLoadChargeSchema = {
   type: "object",
+  additionalProperties: false,
   properties: {
     correlationID: { type: "string" },
   },
@@ -154,6 +156,7 @@ export const loadChargeGetSchema = {
 const deleteChargeResponse = { type: "boolean" };
 const queryStringJsonDeleteChargeSchema = {
   type: "object",
+  additionalProperties: false,
   properties: {
     correlationID: { type: "string" },
   },
@@ -171,6 +174,7 @@ export const deleteChargeSchema = {
 };
 const queryStringJsonUpdateChargeSchema = {
   type: "object",
+  additionalProperties: false,
   properties: {
     correlationID: { type: "string" },
   },
@@ -225,15 +229,7 @@ export const updateChargeSchema = {
     },
   },
 };
-const queryStringJsonLoadChargeByPageSchema = {
-  type: "object",
-  properties: {
-    page: { type: "integer", minimum: 1 },
-    sortBy: { type: "string" },
-    typeSort: { type: "string" },
-  },
-  required: ["page"],
-};
+const queryStringJsonLoadChargeByPageSchema = listQuerySchema(listFilters.Charge);
 const loadChargeByPageResponse = {
   type: "object",
   properties: {

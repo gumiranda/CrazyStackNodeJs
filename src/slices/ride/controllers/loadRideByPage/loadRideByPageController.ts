@@ -5,6 +5,7 @@ import {
   Validation,
   badRequest,
   ok,
+  scopeToUser,
 } from "@/application/helpers";
 import { Controller } from "@/application/infra/contracts";
 import { LoadRideByPage } from "@/slices/ride/useCases";
@@ -27,7 +28,7 @@ export class LoadRideByPageController extends Controller {
       typeSort = "asc",
       ...rest
     } = httpRequest?.query || {};
-    const fields = rest;
+    const fields = scopeToUser(httpRequest, rest);
     const sort = { [sortBy]: typeSort === "asc" ? 1 : -1 };
     const options = { sort, page };
     const rideLoaded = await this.loadRideByPage({

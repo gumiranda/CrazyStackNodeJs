@@ -1,4 +1,5 @@
 import { idSchema } from "@/application/types/id";
+import { listFilters, listQuerySchema } from "../listQuerySchema";
 
 const bodyToggleTweetlikeJsonSchema = {
   type: "object",
@@ -37,6 +38,7 @@ export const toggleTweetlikePostSchema = {
 
 const queryStringJsonLoadTweetlikeSchema = {
   type: "object",
+  additionalProperties: false,
   properties: {
     _id: idSchema,
   },
@@ -66,6 +68,7 @@ export const loadTweetlikeGetSchema = {
 const deleteTweetlikeResponse = { type: "boolean" };
 const queryStringJsonDeleteTweetlikeSchema = {
   type: "object",
+  additionalProperties: false,
   properties: {
     _id: idSchema,
   },
@@ -83,6 +86,7 @@ export const deleteTweetlikeSchema = {
 };
 const queryStringJsonUpdateTweetlikeSchema = {
   type: "object",
+  additionalProperties: false,
   properties: {
     _id: idSchema,
   },
@@ -115,15 +119,7 @@ export const updateTweetlikeSchema = {
     },
   },
 };
-const queryStringJsonLoadTweetlikeByPageSchema = {
-  type: "object",
-  properties: {
-    page: { type: "integer", minimum: 1 },
-    sortBy: { type: "string" },
-    typeSort: { type: "string" },
-  },
-  required: ["page"],
-};
+const queryStringJsonLoadTweetlikeByPageSchema = listQuerySchema(listFilters.Tweetlike);
 const loadTweetlikeByPageResponse = {
   type: "object",
   properties: {

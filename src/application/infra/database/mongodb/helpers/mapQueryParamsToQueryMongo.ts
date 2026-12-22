@@ -4,6 +4,11 @@ import {
 } from "@/application/helpers/utils/numberFields";
 import { ObjectId } from "mongodb";
 import { subHours } from "date-fns";
+import { InvalidParamError } from "@/application/errors";
+
+/** Only these fields accept partial text search; the value is always matched literally. */
+const TEXT_SEARCH_FIELDS = ["name"];
+const escapeRegex = (value: string) => value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
 export const mapQueryParamsToQueryMongo = (queryParams: any): any => {
   if (
@@ -34,8 +39,12 @@ export const mapQueryParamsToQueryMongo = (queryParams: any): any => {
       const aux = key?.split?.("operator");
       newQuery[aux?.[0]] = { ["$" + aux?.[1]]: Number(queryParams[key]) };
     } else if (key?.includes?.("textregex")) {
-      newQuery[key?.replace?.("textregex", "")] = {
-        $regex: queryParams[key],
+      const field = key.replace("textregex", "");
+      if (!TEXT_SEARCH_FIELDS.includes(field)) {
+        throw new InvalidParamError(key);
+      }
+      newQuery[field] = {
+        $regex: escapeRegex(String(queryParams[key])),
         $options: "i",
       };
     } else if (key?.includes?.("text")) {

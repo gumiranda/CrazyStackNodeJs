@@ -5,6 +5,7 @@ import {
   Validation,
   badRequest,
   ok,
+  scopeToUser,
 } from "@/application/helpers";
 import { Controller } from "@/application/infra/contracts";
 import { LoadMapRoute } from "@/slices/mapRoute/useCases";
@@ -22,7 +23,7 @@ export class LoadMapRouteController extends Controller {
       return badRequest(errors);
     }
     const mapRouteLoaded = await this.loadMapRoute({
-      fields: httpRequest?.query,
+      fields: scopeToUser(httpRequest, httpRequest?.query),
       options: {},
     });
     return ok(mapRouteLoaded);

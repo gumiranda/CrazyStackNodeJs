@@ -5,6 +5,7 @@ import {
   Validation,
   badRequest,
   ok,
+  scopeToUser,
 } from "@/application/helpers";
 import { Controller } from "@/application/infra/contracts";
 import { LoadProduct } from "@/slices/product/useCases";
@@ -22,7 +23,7 @@ export class LoadProductController extends Controller {
       return badRequest(errors);
     }
     const productLoaded = await this.loadProduct({
-      fields: httpRequest?.query,
+      fields: scopeToUser(httpRequest, httpRequest?.query),
       options: {},
     });
     return ok(productLoaded);

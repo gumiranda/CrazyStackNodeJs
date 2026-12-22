@@ -1,4 +1,5 @@
 import { idSchema } from "@/application/types/id";
+import { listFilters, listQuerySchema } from "../listQuerySchema";
 
 const bodyAddPhotoJsonSchema = {
   type: "object",
@@ -42,6 +43,7 @@ export const addPhotoPostSchema = {
 
 const queryStringJsonLoadPhotoSchema = {
   type: "object",
+  additionalProperties: false,
   properties: {
     _id: idSchema,
   },
@@ -73,6 +75,7 @@ export const loadPhotoGetSchema = {
 const deletePhotoResponse = { type: "boolean" };
 const queryStringJsonDeletePhotoSchema = {
   type: "object",
+  additionalProperties: false,
   properties: {
     _id: idSchema,
   },
@@ -88,15 +91,7 @@ export const deletePhotoSchema = {
     },
   },
 };
-const queryStringJsonLoadPhotoByPageSchema = {
-  type: "object",
-  properties: {
-    page: { type: "integer", minimum: 1 },
-    sortBy: { type: "string" },
-    typeSort: { type: "string" },
-  },
-  required: ["page"],
-};
+const queryStringJsonLoadPhotoByPageSchema = listQuerySchema(listFilters.Photo);
 const loadPhotoByPageResponse = {
   type: "object",
   properties: {

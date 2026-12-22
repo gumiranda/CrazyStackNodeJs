@@ -1,4 +1,5 @@
 import { idSchema } from "@/application/types/id";
+import { listFilters, listQuerySchema } from "../listQuerySchema";
 import { ownerFields } from "../owner/ownerSchema";
 
 const bodyAddUserJsonSchema = {
@@ -54,6 +55,7 @@ export const addUserPostSchema = {
 
 const queryStringJsonLoadUserSchema = {
   type: "object",
+  additionalProperties: false,
   properties: {
     _id: idSchema,
   },
@@ -97,6 +99,7 @@ export const loadUserGetSchema = {
 const deleteUserResponse = { type: "boolean" };
 const queryStringJsonDeleteUserSchema = {
   type: "object",
+  additionalProperties: false,
   properties: {
     _id: idSchema,
   },
@@ -114,6 +117,7 @@ export const deleteUserSchema = {
 };
 const queryStringJsonUpdateUserSchema = {
   type: "object",
+  additionalProperties: false,
   properties: {
     _id: idSchema,
   },
@@ -157,15 +161,7 @@ export const updateUserSchema = {
     },
   },
 };
-const queryStringJsonLoadUserByPageSchema = {
-  type: "object",
-  properties: {
-    page: { type: "integer", minimum: 1 },
-    sortBy: { type: "string" },
-    typeSort: { type: "string" },
-  },
-  required: ["page"],
-};
+const queryStringJsonLoadUserByPageSchema = listQuerySchema(listFilters.User);
 const loadUserByPageResponse = {
   type: "object",
   properties: {
@@ -244,15 +240,7 @@ const loadUserGeoNearResponse = {
     cache: { type: "boolean", nullable: true },
   },
 };
-const queryStringJsonLoadUserGeoNearSchema = {
-  type: "object",
-  properties: {
-    page: { type: "integer", minimum: 1 },
-    sortBy: { type: "string" },
-    typeSort: { type: "string" },
-  },
-  required: ["page"],
-};
+const queryStringJsonLoadUserGeoNearSchema = listQuerySchema(listFilters.User);
 export const loadUserByGeoNearSchema = {
   schema: {
     headers: headersJsonSchema,

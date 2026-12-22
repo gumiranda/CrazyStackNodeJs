@@ -1,4 +1,5 @@
 import { idSchema } from "@/application/types/id";
+import { listFilters, listQuerySchema } from "../listQuerySchema";
 
 const pagarmeCustomer = {
   type: "object",
@@ -80,6 +81,7 @@ export const addCustomerPostSchema = {
 
 const queryStringJsonLoadCustomerSchema = {
   type: "object",
+  additionalProperties: false,
   properties: {
     correlationID: { type: "string" },
   },
@@ -114,6 +116,7 @@ export const loadCustomerGetSchema = {
 const deleteCustomerResponse = { type: "boolean" };
 const queryStringJsonDeleteCustomerSchema = {
   type: "object",
+  additionalProperties: false,
   properties: {
     _id: { type: "string" },
   },
@@ -131,6 +134,7 @@ export const deleteCustomerSchema = {
 };
 const queryStringJsonUpdateCustomerSchema = {
   type: "object",
+  additionalProperties: false,
   properties: { correlationID: { type: "string" } },
   required: ["correlationID"],
 };
@@ -165,15 +169,7 @@ export const updateCustomerSchema = {
     },
   },
 };
-const queryStringJsonLoadCustomerByPageSchema = {
-  type: "object",
-  properties: {
-    page: { type: "integer", minimum: 1 },
-    sortBy: { type: "string" },
-    typeSort: { type: "string" },
-  },
-  required: ["page"],
-};
+const queryStringJsonLoadCustomerByPageSchema = listQuerySchema(listFilters.Customer);
 const loadCustomerByPageResponse = {
   type: "object",
   properties: {

@@ -1,4 +1,5 @@
 import { idSchema } from "@/application/types/id";
+import { listFilters, listQuerySchema } from "../listQuerySchema";
 
 const bodyAddRatingResultJsonSchema = {
   type: "object",
@@ -45,6 +46,7 @@ export const addRatingResultPostSchema = {
 
 const queryStringJsonLoadRatingResultSchema = {
   type: "object",
+  additionalProperties: false,
   properties: {
     _id: idSchema,
   },
@@ -78,6 +80,7 @@ export const loadRatingResultGetSchema = {
 const deleteRatingResultResponse = { type: "boolean" };
 const queryStringJsonDeleteRatingResultSchema = {
   type: "object",
+  additionalProperties: false,
   properties: {
     _id: idSchema,
   },
@@ -95,6 +98,7 @@ export const deleteRatingResultSchema = {
 };
 const queryStringJsonUpdateRatingResultSchema = {
   type: "object",
+  additionalProperties: false,
   properties: {
     _id: idSchema,
   },
@@ -135,15 +139,7 @@ export const updateRatingResultSchema = {
     },
   },
 };
-const queryStringJsonLoadRatingResultByPageSchema = {
-  type: "object",
-  properties: {
-    page: { type: "integer", minimum: 1 },
-    sortBy: { type: "string" },
-    typeSort: { type: "string" },
-  },
-  required: ["page"],
-};
+const queryStringJsonLoadRatingResultByPageSchema = listQuerySchema(listFilters.RatingResult);
 const loadRatingResultByPageResponse = {
   type: "object",
   properties: {
@@ -167,6 +163,13 @@ const loadRatingResultByPageResponse = {
       },
     },
     total: { type: "integer" },
+  },
+};
+export const loadAverageRatingResultGetSchema = {
+  schema: {
+    headers: headersJsonSchema,
+    security: [{ bearerAuth: [] }],
+    querystring: queryStringJsonLoadRatingResultByPageSchema,
   },
 };
 export const loadRatingResultByPageGetSchema = {

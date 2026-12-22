@@ -1,17 +1,26 @@
-import { DeleteChargeRepository } from "@/slices/payment/charge/repositories";
+import {
+  DeleteChargeRepository,
+  LoadChargeRepository,
+} from "@/slices/payment/charge/repositories";
 import { ChargeData } from "@/slices/payment/charge/entities";
 import { Query } from "@/application/types";
 import { PaymentGateway } from "@/application/infra/contracts";
 
 export type DeleteCharge = (query: Query) => Promise<ChargeData | null>;
 export type DeleteChargeSignature = (
-  deleteCharge: DeleteChargeRepository,
+  deleteCharge: DeleteChargeRepository & LoadChargeRepository,
   paymentProvider: PaymentGateway
 ) => DeleteCharge;
 export const deleteCharge: DeleteChargeSignature =
-  (deleteChargeRepository: DeleteChargeRepository, paymentProvider: PaymentGateway) =>
+  (
+    chargeRepository: DeleteChargeRepository & LoadChargeRepository,
+    paymentProvider: PaymentGateway
+  ) =>
   async (query: Query) => {
-    const response = await paymentProvider.deleteCharge(query?.fields?.correlationID);
+    // The gateway knows nothing about our users: check the owner before calling it.
+    const charge = await chargeRepository.loadCharge(query);
+    if (!charge?.correlationID) return null;
+    const response = await paymentProvider.deleteCharge(charge.correlationID);
     if (response?.status !== "OK") return null;
-    return deleteChargeRepository.deleteCharge(query);
+    return chargeRepository.deleteCharge(query);
   };

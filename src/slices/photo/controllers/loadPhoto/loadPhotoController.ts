@@ -5,6 +5,7 @@ import {
   Validation,
   badRequest,
   ok,
+  scopeToUser,
 } from "@/application/helpers";
 import { Controller } from "@/application/infra/contracts";
 import { LoadPhoto } from "@/slices/photo/useCases";
@@ -22,7 +23,7 @@ export class LoadPhotoController extends Controller {
       return badRequest(errors);
     }
     const photoLoaded = await this.loadPhoto({
-      fields: httpRequest?.query,
+      fields: scopeToUser(httpRequest, httpRequest?.query),
       options: {},
     });
     return ok(photoLoaded);

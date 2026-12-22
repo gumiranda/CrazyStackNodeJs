@@ -4,11 +4,13 @@ import {
   HttpResponse,
   Validation,
   badRequest,
+  canAccess,
   ok,
 } from "@/application/helpers";
 import { Controller } from "@/application/infra/contracts";
 import { LoadAppointment } from "@/slices/appointment/useCases";
 
+const PARTICIPANTS = ["professionalId"];
 export class LoadAppointmentController extends Controller {
   constructor(
     private readonly validation: Validation,
@@ -25,6 +27,6 @@ export class LoadAppointmentController extends Controller {
       fields: httpRequest?.query,
       options: {},
     });
-    return ok(appointmentLoaded);
+    return ok(canAccess(httpRequest, appointmentLoaded, PARTICIPANTS) ? appointmentLoaded : null);
   }
 }

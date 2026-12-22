@@ -29,6 +29,9 @@ export class LoadOwnerController extends Controller {
       fields: httpRequest?.query,
       options: {},
     });
+    if (!ownerLoaded) {
+      return ok(null);
+    }
     const defaultValues = { page: 1, sortBy: "createdAt", typeSort: "asc" };
     const { page, sortBy, typeSort } = defaultValues;
     const fields = {

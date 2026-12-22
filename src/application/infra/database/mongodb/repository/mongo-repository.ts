@@ -6,6 +6,8 @@ import {
 import { Repository } from "@/application/infra/contracts/repository";
 import { Collection, ObjectId } from "mongodb";
 
+const DUPLICATE_KEY = 11000;
+
 export class MongoRepository extends Repository {
   async deleteMany(query: any): Promise<any> {
     const collection = await this.getCollection();
@@ -67,17 +69,25 @@ export class MongoRepository extends Repository {
     if (query._id) {
       query._id = new ObjectId(query._id);
     }
-    return collection.findOneAndUpdate(
-      mapQueryParamsToQueryMongo(query),
-      { $set: mapAnyToMongoObject(data), $push: pushData },
-      { upsert: true, session, returnDocument: "after" }
-    );
+    try {
+      return await collection.findOneAndUpdate(
+        mapQueryParamsToQueryMongo(query),
+        { $set: mapAnyToMongoObject(data), $push: pushData },
+        { upsert: true, session, returnDocument: "after" }
+      );
+    } catch (error: any) {
+      // The _id exists but the other filters (e.g. createdById) do not match: not found.
+      if (error?.code === DUPLICATE_KEY) {
+        return null;
+      }
+      throw error;
+    }
   }
   async update(query: any, data: any): Promise<any> {
     const collection = await this.getCollection();
     const session = await MongoHelper.getSession();
     const result = await this.updateOne(query, data);
-    if (result?.modifiedCount === 1) {
+    if (result?.matchedCount === 1) {
       return collection.findOne(mapQueryParamsToQueryMongo(query), { session });
     }
     return null;
@@ -98,7 +108,7 @@ export class MongoRepository extends Repository {
     const collection = await this.getCollection();
     const session = await MongoHelper.getSession();
     const result = await this.incrementOne(query, data);
-    if (result?.modifiedCount === 1) {
+    if (result?.matchedCount === 1) {
       return collection.findOne(mapQueryParamsToQueryMongo(query), { session });
     }
     return null;

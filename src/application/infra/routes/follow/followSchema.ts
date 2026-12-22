@@ -1,4 +1,5 @@
 import { idSchema } from "@/application/types/id";
+import { listFilters, listQuerySchema } from "../listQuerySchema";
 
 const bodyAddFollowJsonSchema = {
   type: "object",
@@ -34,6 +35,7 @@ export const addFollowPostSchema = {
 
 const queryStringJsonLoadFollowSchema = {
   type: "object",
+  additionalProperties: false,
   properties: {
     _id: idSchema,
   },
@@ -65,6 +67,7 @@ export const loadFollowGetSchema = {
 const deleteFollowResponse = { type: "boolean" };
 const queryStringJsonDeleteFollowSchema = {
   type: "object",
+  additionalProperties: false,
   properties: {
     _id: idSchema,
   },
@@ -82,6 +85,7 @@ export const deleteFollowSchema = {
 };
 const queryStringJsonUpdateFollowSchema = {
   type: "object",
+  additionalProperties: false,
   properties: {
     _id: idSchema,
   },
@@ -112,15 +116,7 @@ export const updateFollowSchema = {
     },
   },
 };
-const queryStringJsonLoadFollowByPageSchema = {
-  type: "object",
-  properties: {
-    page: { type: "integer", minimum: 1 },
-    sortBy: { type: "string" },
-    typeSort: { type: "string" },
-  },
-  required: ["page"],
-};
+const queryStringJsonLoadFollowByPageSchema = listQuerySchema(listFilters.Follow);
 const loadFollowByPageResponse = {
   type: "object",
   properties: {

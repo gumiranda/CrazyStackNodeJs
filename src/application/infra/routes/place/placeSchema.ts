@@ -1,4 +1,5 @@
 import { idSchema } from "@/application/types/id";
+import { listFilters, listQuerySchema } from "../listQuerySchema";
 
 const bodyAddPlaceJsonSchema = {
   type: "object",
@@ -63,6 +64,7 @@ export const addPlacePostSchema = {
 
 const queryStringJsonLoadPlaceSchema = {
   type: "object",
+  additionalProperties: false,
   properties: {
     _id: idSchema,
   },
@@ -105,6 +107,7 @@ export const loadPlaceGetSchema = {
 const deletePlaceResponse = { type: "boolean" };
 const queryStringJsonDeletePlaceSchema = {
   type: "object",
+  additionalProperties: false,
   properties: {
     _id: idSchema,
   },
@@ -122,6 +125,7 @@ export const deletePlaceSchema = {
 };
 const queryStringJsonUpdatePlaceSchema = {
   type: "object",
+  additionalProperties: false,
   properties: {
     _id: idSchema,
   },
@@ -180,28 +184,11 @@ export const updatePlaceSchema = {
     },
   },
 };
-const queryStringJsonLoadPlaceByPageSchema = {
-  type: "object",
-  properties: {
-    page: { type: "integer", minimum: 1 },
-    sortBy: { type: "string" },
-    typeSort: { type: "string" },
-  },
-  required: ["page"],
-};
-const queryStringJsonLoadPlaceByPageGeoNearSchema = {
-  type: "object",
-  properties: {
-    page: { type: "integer", minimum: 1 },
-    sortBy: { type: "string" },
-    typeSort: { type: "string" },
-    lng: { type: "number" },
-    lat: {
-      type: "number",
-    },
-  },
-  required: ["page"],
-};
+const queryStringJsonLoadPlaceByPageSchema = listQuerySchema(listFilters.Place);
+const queryStringJsonLoadPlaceByPageGeoNearSchema = listQuerySchema(listFilters.Place, {
+  lng: { type: "number" },
+  lat: { type: "number" },
+});
 const loadPlaceByPageResponse = {
   type: "object",
   properties: {

@@ -1,4 +1,5 @@
 import { idSchema } from "@/application/types/id";
+import { listFilters, listQuerySchema } from "../listQuerySchema";
 
 const bodyAddFidelityJsonSchema = {
   type: "object",
@@ -35,6 +36,7 @@ export const addFidelityPostSchema = {
 
 const queryStringJsonLoadFidelitySchema = {
   type: "object",
+  additionalProperties: false,
   properties: {
     _id: idSchema,
   },
@@ -63,6 +65,7 @@ export const loadFidelityGetSchema = {
 const deleteFidelityResponse = { type: "boolean" };
 const queryStringJsonDeleteFidelitySchema = {
   type: "object",
+  additionalProperties: false,
   properties: {
     _id: idSchema,
   },
@@ -80,6 +83,7 @@ export const deleteFidelitySchema = {
 };
 const queryStringJsonUpdateFidelitySchema = {
   type: "object",
+  additionalProperties: false,
   properties: {
     _id: idSchema,
   },
@@ -110,15 +114,7 @@ export const updateFidelitySchema = {
     },
   },
 };
-const queryStringJsonLoadFidelityByPageSchema = {
-  type: "object",
-  properties: {
-    page: { type: "integer", minimum: 1 },
-    sortBy: { type: "string" },
-    typeSort: { type: "string" },
-  },
-  required: ["page"],
-};
+const queryStringJsonLoadFidelityByPageSchema = listQuerySchema(listFilters.Fidelity);
 const loadFidelityByPageResponse = {
   type: "object",
   properties: {

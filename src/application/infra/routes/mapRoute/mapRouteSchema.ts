@@ -1,4 +1,5 @@
 import { idSchema } from "@/application/types/id";
+import { listFilters, listQuerySchema } from "../listQuerySchema";
 
 const bodyAddMapRouteJsonSchema = {
   type: "object",
@@ -67,6 +68,7 @@ export const addMapRoutePostSchema = {
 
 const queryStringJsonLoadMapRouteSchema = {
   type: "object",
+  additionalProperties: false,
   properties: {
     _id: idSchema,
   },
@@ -124,6 +126,7 @@ export const loadMapRouteGetSchema = {
 };
 const queryStringJsonLoadDirectionsSchema = {
   type: "object",
+  additionalProperties: false,
   properties: {
     originId: { type: "string" },
     destinationId: { type: "string" },
@@ -139,6 +142,7 @@ export const loadDirectionsGetSchema = {
 };
 const queryStringJsonLoadPlacesSchema = {
   type: "object",
+  additionalProperties: false,
   properties: {
     text: { type: "string" },
   },
@@ -154,6 +158,7 @@ export const loadPlacesGetSchema = {
 const deleteMapRouteResponse = { type: "boolean" };
 const queryStringJsonDeleteMapRouteSchema = {
   type: "object",
+  additionalProperties: false,
   properties: {
     _id: idSchema,
   },
@@ -171,6 +176,7 @@ export const deleteMapRouteSchema = {
 };
 const queryStringJsonUpdateMapRouteSchema = {
   type: "object",
+  additionalProperties: false,
   properties: {
     _id: idSchema,
   },
@@ -236,15 +242,7 @@ export const updateMapRouteSchema = {
     },
   },
 };
-const queryStringJsonLoadMapRouteByPageSchema = {
-  type: "object",
-  properties: {
-    page: { type: "integer", minimum: 1 },
-    sortBy: { type: "string" },
-    typeSort: { type: "string" },
-  },
-  required: ["page"],
-};
+const queryStringJsonLoadMapRouteByPageSchema = listQuerySchema(listFilters.MapRoute);
 const loadMapRouteByPageResponse = {
   type: "object",
   properties: {

@@ -1,4 +1,5 @@
 import { idSchema } from "@/application/types/id";
+import { listFilters, listQuerySchema } from "../listQuerySchema";
 
 const bodyAddRecurrenceJsonSchema = {
   type: "object",
@@ -35,6 +36,7 @@ export const addRecurrencePostSchema = {
 
 const queryStringJsonLoadRecurrenceSchema = {
   type: "object",
+  additionalProperties: false,
   properties: {
     _id: idSchema,
   },
@@ -63,6 +65,7 @@ export const loadRecurrenceGetSchema = {
 const deleteRecurrenceResponse = { type: "boolean" };
 const queryStringJsonDeleteRecurrenceSchema = {
   type: "object",
+  additionalProperties: false,
   properties: {
     _id: idSchema,
   },
@@ -80,6 +83,7 @@ export const deleteRecurrenceSchema = {
 };
 const queryStringJsonUpdateRecurrenceSchema = {
   type: "object",
+  additionalProperties: false,
   properties: {
     _id: idSchema,
   },
@@ -110,15 +114,7 @@ export const updateRecurrenceSchema = {
     },
   },
 };
-const queryStringJsonLoadRecurrenceByPageSchema = {
-  type: "object",
-  properties: {
-    page: { type: "integer", minimum: 1 },
-    sortBy: { type: "string" },
-    typeSort: { type: "string" },
-  },
-  required: ["page"],
-};
+const queryStringJsonLoadRecurrenceByPageSchema = listQuerySchema(listFilters.Recurrence);
 const loadRecurrenceByPageResponse = {
   type: "object",
   properties: {

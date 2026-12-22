@@ -5,6 +5,7 @@ import {
   Validation,
   badRequest,
   ok,
+  scopeToUser,
 } from "@/application/helpers";
 import { Controller } from "@/application/infra/contracts";
 import { LoadMapRouteByPage } from "@/slices/mapRoute/useCases";
@@ -27,7 +28,7 @@ export class LoadMapRouteByPageController extends Controller {
       typeSort = "asc",
       ...rest
     } = httpRequest?.query || {};
-    const fields = rest;
+    const fields = scopeToUser(httpRequest, rest);
     const sort = { [sortBy]: typeSort === "asc" ? 1 : -1 };
     const options = { sort, page };
     const mapRouteLoaded = await this.loadMapRouteByPage({

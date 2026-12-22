@@ -1,4 +1,5 @@
 import { idSchema } from "@/application/types/id";
+import { listFilters, listQuerySchema } from "../listQuerySchema";
 
 const bodyAddAppointmentJsonSchema = {
   type: "object",
@@ -82,7 +83,9 @@ export const addAppointmentPostSchema = {
 
 const queryStringJsonLoadAppointmentSchema = {
   type: "object",
+  additionalProperties: false,
   properties: {
+    _id: idSchema,
     requestId: idSchema,
   },
   required: ["requestId"],
@@ -125,6 +128,7 @@ export const loadAppointmentGetSchema = {
 
 const queryStringJsonloadAvailableTimesSchema = {
   type: "object",
+  additionalProperties: false,
   properties: {
     professionalId: idSchema,
     serviceId: idSchema,
@@ -154,7 +158,9 @@ export const loadAvailableTimesSchema = {
 const deleteAppointmentResponse = { type: "boolean" };
 const queryStringJsonDeleteAppointmentSchema = {
   type: "object",
+  additionalProperties: false,
   properties: {
+    _id: idSchema,
     requestId: idSchema,
   },
   required: ["requestId"],
@@ -171,7 +177,9 @@ export const deleteAppointmentSchema = {
 };
 const queryStringJsonUpdateAppointmentSchema = {
   type: "object",
+  additionalProperties: false,
   properties: {
+    _id: idSchema,
     requestId: idSchema,
   },
   required: ["requestId"],
@@ -231,21 +239,14 @@ export const updateAppointmentSchema = {
     },
   },
 };
-const queryStringJsonLoadAppointmentByPageSchema = {
-  type: "object",
-  properties: {
-    page: { type: "integer", minimum: 1 },
-    sortBy: { type: "string" },
-    typeSort: { type: "string" },
-  },
-  required: ["page"],
-};
+const queryStringJsonLoadAppointmentByPageSchema = listQuerySchema(listFilters.Appointment);
 export const loadInvoiceSchema = {
   schema: {
     headers: headersJsonSchema,
     security: [{ bearerAuth: [] }],
     querystring: {
       type: "object",
+      additionalProperties: false,
       properties: {
         initDate: { type: "string" },
         endDate: { type: "string" },

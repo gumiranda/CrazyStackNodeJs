@@ -17,7 +17,10 @@ export const loadCharge: LoadChargeSignature =
     updateCharge: UpdateCharge
   ) =>
   async (query: Query) => {
-    const response = await paymentProvider.getCharge(query?.fields?.correlationID);
+    // The gateway knows nothing about our users: check the owner before calling it.
+    const charge = await loadChargeRepository.loadCharge(query);
+    if (!charge?.correlationID) return null;
+    const response = await paymentProvider.getCharge(charge.correlationID);
     if (!response?.charge) return null;
     await updateCharge(query, { ...response.charge });
     return loadChargeRepository.loadCharge(query);

@@ -5,6 +5,7 @@ import {
   Validation,
   badRequest,
   ok,
+  scopeToUser,
 } from "@/application/helpers";
 import { Controller } from "@/application/infra/contracts";
 import { LoadRecurrence } from "@/slices/recurrence/useCases";
@@ -22,7 +23,7 @@ export class LoadRecurrenceController extends Controller {
       return badRequest(errors);
     }
     const recurrenceLoaded = await this.loadRecurrence({
-      fields: httpRequest?.query,
+      fields: scopeToUser(httpRequest, httpRequest?.query, { byBusiness: true }),
       options: {},
     });
     return ok(recurrenceLoaded);

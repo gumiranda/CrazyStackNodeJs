@@ -1,213 +1,326 @@
 /* eslint-disable prefer-const */
+import { subHours } from "date-fns";
+import { InvalidParamError } from "@/application/errors";
 import { Repository } from "@/application/infra/contracts";
 import { connect } from "@/application/infra/database/postgres/databaseConfig";
+
+type Where = { whereClause: string; values: any[] };
+
+const SQL_OPERATORS: Record<string, string> = {
+  $eq: "=",
+  $ne: "IS DISTINCT FROM",
+  $gt: ">",
+  $gte: ">=",
+  $lt: "<",
+  $lte: "<=",
+};
+const TEXT_SEARCH_FIELDS = ["name"];
+const UNIQUE_VIOLATION = "23505";
+/** Columns that exist but can never be used to filter or sort. */
+const UNSEARCHABLE_COLUMNS = ["password"];
+
+/** Real columns (name -> data type) of each table. It is the identifier allowlist. */
+const tableColumns = new Map<string, Map<string, string>>();
+
+const isOperatorObject = (value: any) =>
+  !!value &&
+  typeof value === "object" &&
+  !Array.isArray(value) &&
+  !(value instanceof Date) &&
+  Object.keys(value).length > 0 &&
+  Object.keys(value).every((key) => key.startsWith("$"));
+
+const removeUndefined = (data: any) =>
+  Object.fromEntries(
+    Object.entries(data ?? {}).filter(([, value]) => value !== undefined)
+  );
+
+const escapeLike = (value: string) => value.replace(/[\\%_]/g, "\\$&");
+
 export class PostgresRepository extends Repository {
   private tableName: string;
   constructor(tableName: string) {
     super();
     this.tableName = tableName;
   }
-  buildWhereClause(query: any): { whereClause: string; values: any[] } {
-    const whereClause = Object.keys(query)
-      .map((key, idx) => `"${this.tableName}"."${key}" = $${idx + 1}`)
-      .join(" AND ");
-    const values = Object.values(query);
-    return { whereClause, values };
+  private async getColumns(
+    client: any,
+    tableName = this.tableName
+  ): Promise<Map<string, string>> {
+    const cached = tableColumns.get(tableName);
+    if (cached) {
+      return cached;
+    }
+    const { rows } = await client.query(
+      `SELECT column_name, data_type
+       FROM information_schema.columns
+       WHERE table_name = $1 AND table_schema = ANY(current_schemas(false))`,
+      [tableName]
+    );
+    const columns = new Map<string, string>(
+      rows.map((row: any) => [row.column_name, row.data_type])
+    );
+    if (columns.size > 0) {
+      tableColumns.set(tableName, columns);
+    }
+    return columns;
+  }
+  /** Turns a key into an identifier only if it is a real column of the table. */
+  private column(columns: Map<string, string>, name: string): string {
+    if (!columns.has(name)) {
+      throw new InvalidParamError(name);
+    }
+    return `"${name}"`;
+  }
+  private searchableColumn(columns: Map<string, string>, name: string): string {
+    if (UNSEARCHABLE_COLUMNS.includes(name)) {
+      throw new InvalidParamError(name);
+    }
+    return `"${this.tableName}".${this.column(columns, name)}`;
+  }
+  private toColumnValue(columns: Map<string, string>, name: string, value: any): any {
+    const isJson = ["json", "jsonb"].includes(columns.get(name) as string);
+    return isJson && value !== null ? JSON.stringify(value) : value;
+  }
+  private async buildWhereClause(query: any, client: any, firstParam = 1): Promise<Where> {
+    const columns = await this.getColumns(client);
+    const conditions: string[] = [];
+    const values: any[] = [];
+    const param = (value: any) => {
+      values.push(value);
+      return `$${firstParam + values.length - 1}`;
+    };
+    const fields = query ?? {};
+    const hasPeriod = !!fields.initDate && !!fields.endDate;
+    for (const [key, value] of Object.entries<any>(fields)) {
+      const operator = /^(.+)operator(gt|gte|lt|lte|ne)$/.exec(key);
+      if (key.includes("isPast") || key.includes("isFuture")) {
+        const name = key.replace(/isPast|isFuture/, "");
+        const comparison = key.includes("isPast") ? "<=" : ">=";
+        const limit = param(subHours(new Date(), 4));
+        conditions.push(
+          `${this.searchableColumn(columns, name)} ${comparison} ${limit}`
+        );
+      } else if (key.includes("textregex")) {
+        const name = key.replace("textregex", "");
+        if (!TEXT_SEARCH_FIELDS.includes(name)) {
+          throw new InvalidParamError(key);
+        }
+        const search = param(`%${escapeLike(String(value))}%`);
+        conditions.push(`${this.searchableColumn(columns, name)} ILIKE ${search}`);
+      } else if (operator && !columns.has(key)) {
+        const comparison = SQL_OPERATORS[`$${operator[2]}`];
+        const name = this.searchableColumn(columns, operator[1]);
+        conditions.push(`${name} ${comparison} ${param(Number(value))}`);
+      } else {
+        const name = this.searchableColumn(columns, key);
+        const isArray = columns.get(key) === "ARRAY";
+        if (value === null || value === undefined || value === "null") {
+          conditions.push(`${name} IS NULL`);
+        } else if (isOperatorObject(value)) {
+          for (const [mongoOperator, operand] of Object.entries<any>(value)) {
+            if (mongoOperator === "$in") {
+              conditions.push(`${name} = ANY(${param(operand)})`);
+            } else if (SQL_OPERATORS[mongoOperator]) {
+              conditions.push(
+                `${name} ${SQL_OPERATORS[mongoOperator]} ${param(operand)}`
+              );
+            } else {
+              throw new InvalidParamError(key);
+            }
+          }
+        } else if (hasPeriod && key === "initDate") {
+          conditions.push(`${name} >= ${param(value)}`);
+        } else if (hasPeriod && key === "endDate") {
+          // Same rule as mapQueryParamsToQueryMongo: the period filters by initDate
+          const initDate = this.searchableColumn(columns, "initDate");
+          conditions.push(`${initDate} <= ${param(value)}`);
+        } else if (isArray) {
+          const items = Array.isArray(value) ? value : String(value).split(",");
+          conditions.push(`${name} && ${param(items)}`);
+        } else {
+          conditions.push(
+            `${name} = ${param(this.toColumnValue(columns, key, value))}`
+          );
+        }
+      }
+    }
+    return {
+      whereClause: conditions.length > 0 ? `WHERE ${conditions.join(" AND ")}` : "",
+      values,
+    };
+  }
+  /** Writes never run without a filter: an empty one would hit the whole table. */
+  private async buildWriteWhereClause(
+    query: any,
+    client: any,
+    firstParam = 1
+  ): Promise<Where> {
+    const where = await this.buildWhereClause(query, client, firstParam);
+    if (!where.whereClause) {
+      throw new InvalidParamError("query");
+    }
+    return where;
+  }
+  private async withClient<T>(callback: (client: any) => Promise<T>): Promise<T> {
+    const client = await connect();
+    try {
+      return await callback(client);
+    } finally {
+      client.release();
+    }
   }
   async add(data: any): Promise<any> {
     const inserted = await this.insertOne(data);
+    delete inserted?.password;
     return inserted;
   }
   async insertOne(data: any): Promise<any> {
-    const client = await connect();
-    try {
-      const columns = Object.keys(data)
-        .map((key) => `"${key}"`)
-        .join(", ");
-      const values = Object.values(data);
+    return this.withClient(async (client) => {
+      const columns = await this.getColumns(client);
+      const entries = Object.entries(removeUndefined(data));
+      const names = entries.map(([key]) => this.column(columns, key)).join(", ");
+      const values = entries.map(([key, value]) =>
+        this.toColumnValue(columns, key, value)
+      );
       const placeholders = values.map((_, i) => `$${i + 1}`).join(", ");
-      const query = `INSERT INTO "${this.tableName}" (${columns}) VALUES (${placeholders}) RETURNING *`;
+      const query = `INSERT INTO "${this.tableName}" (${names}) VALUES (${placeholders}) RETURNING *`;
       const result = await client.query(query, values);
       return result.rows[0];
-    } finally {
-      client.release();
-    }
+    });
   }
-  async updateOne(id: any, data: any): Promise<any> {
-    const client = await connect();
-    try {
-      const updates = Object.keys(data)
-        .map((key, index) => `"${key}" = $${index + 2}`)
-        .join(", ");
-      const query = `UPDATE "${this.tableName}" SET ${updates} WHERE "_id" = $1 RETURNING *`;
-      const result = await client.query(query, [id, ...Object.values(data)]);
-      return result.rows[0];
-    } finally {
-      client.release();
-    }
+  async updateOne(query: any, data: any): Promise<any> {
+    return this.update(query, data);
   }
   async update(query: any, data: any): Promise<any> {
-    const client = await connect();
-    try {
-      const setClause = Object.keys(data)
-        .map((key, index) => `"${key}" = $${index + 1}`)
-        .join(", ");
-      const whereClause = Object.keys(query)
-        .map((key, idx) => `"${key}" = $${idx + Object.keys(data).length + 1}`)
-        .join(" AND ");
-      const values = [...Object.values(data), ...Object.values(query)];
-
-      const queryText = `UPDATE "${this.tableName}" SET ${setClause} WHERE ${whereClause} RETURNING *`;
-      const result = await client.query(queryText, values);
-      return result.rows[0];
-    } finally {
-      client.release();
+    const entries = Object.entries(removeUndefined(data));
+    if (entries.length === 0) {
+      return this.getOne(query, {});
     }
+    return this.withClient(async (client) => {
+      const columns = await this.getColumns(client);
+      const setClause = entries
+        .map(([key], index) => `${this.column(columns, key)} = $${index + 1}`)
+        .join(", ");
+      const setValues = entries.map(([key, value]) =>
+        this.toColumnValue(columns, key, value)
+      );
+      const { whereClause, values } = await this.buildWriteWhereClause(
+        query,
+        client,
+        entries.length + 1
+      );
+      const queryText = `UPDATE "${this.tableName}" SET ${setClause} ${whereClause} RETURNING *`;
+      const result = await client.query(queryText, [...setValues, ...values]);
+      return result.rows[0] ?? null;
+    });
   }
   async upsertAndPush(query: any, data: any, pushData: any): Promise<any> {
-    const client = await connect();
-    let result;
-    try {
-      // Assuming pushData is an object where keys are columns and values are arrays to append
-      const keyToPush = Object.keys(pushData)[0];
-      const valuesToPush = pushData[keyToPush];
-
-      // Convert pushData to JSON string
-      const valuesToPushJson = JSON.stringify(valuesToPush);
-
-      // Start transaction
-      await client.query("BEGIN");
-
-      const selectQuery = `SELECT "${keyToPush}" FROM "${this.tableName}" WHERE "${Object.keys(query)[0]}" = $1 AND "${Object.keys(query)[1]}" = $2`;
-      const selectResult = await client.query(selectQuery, [
-        query[Object.keys(query)[0]],
-        query[Object.keys(query)[1]],
-      ]);
-
-      // Update case: append to the existing array
-      let updatedArray = [];
-      if (Array.isArray(selectResult?.rows?.[0]?.[keyToPush])) {
-        updatedArray = selectResult.rows[0][keyToPush].concat(valuesToPushJson);
-      } else {
-        updatedArray = [valuesToPushJson];
+    return this.withClient(async (client) => {
+      const columns = await this.getColumns(client);
+      const entries = Object.entries(removeUndefined(data));
+      const [[keyToPush, valueToPush]] = Object.entries<any>(pushData);
+      const pushColumn = this.column(columns, keyToPush);
+      const setClause = [
+        ...entries.map(([key], index) => `${this.column(columns, key)} = $${index + 2}`),
+        `${pushColumn} = COALESCE("${this.tableName}".${pushColumn}, '[]'::jsonb) || $1::jsonb`,
+      ].join(", ");
+      const setValues = [
+        JSON.stringify([valueToPush]),
+        ...entries.map(([key, value]) => this.toColumnValue(columns, key, value)),
+      ];
+      const { whereClause, values } = await this.buildWriteWhereClause(
+        query,
+        client,
+        setValues.length + 1
+      );
+      const updated = await client.query(
+        `UPDATE "${this.tableName}" SET ${setClause} ${whereClause} RETURNING *`,
+        [...setValues, ...values]
+      );
+      if (updated.rows[0]) {
+        return updated.rows[0];
       }
-      const chave = Object.keys(query)[0];
-      const chave2 = Object.keys(query)[1];
-      const valor = query[Object.keys(query)[0]];
-      const valor2 = query[Object.keys(query)[1]];
-      const updateQuery = `UPDATE "${this.tableName}" SET "${keyToPush}" = $1 WHERE "${chave}" = $2 AND "${chave2}" = $3 RETURNING *`;
-      result = await client.query(updateQuery, [
-        JSON.stringify(updatedArray),
-        valor,
-        valor2,
-      ]);
-
-      await client.query("COMMIT");
-      return result.rows[0];
-    } catch (err) {
-      await client.query("ROLLBACK");
-      throw err;
-    } finally {
-      client.release();
-    }
+      try {
+        return await this.insertOne({ ...query, ...data, [keyToPush]: [valueToPush] });
+      } catch (error: any) {
+        if (error?.code === UNIQUE_VIOLATION) {
+          return null;
+        }
+        throw error;
+      }
+    });
   }
   async incrementOne(query: any, data: any): Promise<any> {
     return this.increment(query, data);
   }
   async increment(query: any, data: any): Promise<any> {
-    const client = await connect();
-    try {
-      const setClause = Object.keys(data)
-        .map((key, idx) => `"${key}" = "${key}" + $${idx + 1}`)
+    return this.withClient(async (client) => {
+      const columns = await this.getColumns(client);
+      const entries = Object.entries(data);
+      const setClause = entries
+        .map(([key], index) => {
+          const name = this.column(columns, key);
+          return `${name} = COALESCE(${name}, 0) + $${index + 1}`;
+        })
         .join(", ");
-      const whereClause = Object.keys(query)
-        .map((key, idx) => `"${key}" = $${idx + Object.keys(data).length + 1}`)
-        .join(" AND ");
-      const values = [...Object.values(data), ...Object.values(query)];
-      const queryText = `UPDATE "${this.tableName}" SET ${setClause} WHERE ${whereClause}`;
-      const result = await client.query(queryText, values);
-      return result.rowCount;
-    } finally {
-      client.release();
-    }
+      const { whereClause, values } = await this.buildWriteWhereClause(
+        query,
+        client,
+        entries.length + 1
+      );
+      const queryText = `UPDATE "${this.tableName}" SET ${setClause} ${whereClause} RETURNING *`;
+      const result = await client.query(queryText, [...Object.values(data), ...values]);
+      return result.rows[0] ?? null;
+    });
   }
   async deleteMany(query: any): Promise<any> {
-    const client = await connect();
-    try {
-      const whereClause = Object.keys(query)
-        .map((key, idx) => `"${key}" = $${idx + 1}`)
-        .join(" AND ");
-      const values = Object.values(query);
-      const queryText = `DELETE FROM "${this.tableName}" WHERE ${whereClause}`;
+    return this.withClient(async (client) => {
+      const { whereClause, values } = await this.buildWriteWhereClause(query, client);
+      const queryText = `DELETE FROM "${this.tableName}" ${whereClause}`;
       const result = await client.query(queryText, values);
-      return result.rowsCount;
-    } finally {
-      client.release();
-    }
+      return result.rowCount > 0;
+    });
   }
-  async deleteOne(fields: any): Promise<any> {
-    return this.deleteMany(fields);
+  async deleteOne(query: any): Promise<any> {
+    return this.withClient(async (client) => {
+      const { whereClause, values } = await this.buildWriteWhereClause(query, client);
+      const queryText = `DELETE FROM "${this.tableName}" WHERE "_id" = (SELECT "_id" FROM "${this.tableName}" ${whereClause} LIMIT 1)`;
+      const result = await client.query(queryText, values);
+      return result.rowCount === 1;
+    });
   }
 
   async getTableFields(tableName: string, client: any): Promise<string[]> {
-    // Consulta para obter os nomes das colunas da tabela
-    const result = await client.query(
-      `
-      SELECT column_name
-      FROM information_schema.columns
-      WHERE table_name = $1
-    `,
-      [tableName]
-    );
-    if (result?.rows === 0) {
-      return [];
-    }
-    return result?.rows
-      ?.map?.((row: any) => row.column_name)
-      ?.filter?.((field: any) => field !== "password");
+    const columns = await this.getColumns(client, tableName);
+    return [...columns.keys()].filter((field) => field !== "password");
   }
-  async getOne(query: any, options: any, returnOneRegister = true): Promise<any> {
-    let currentTableFields: any;
-    const client = await connect();
-    try {
-      const { whereClause, values } = this.buildWhereClause(query);
-
-      // Padrão para selecionar todos os campos da tabela principal
-      let selectClause = `"${this.tableName}".*`;
+  /** Same semantics as a MongoDB projection: `{ field: 0 }` hides, `{ field: 1 }` picks. */
+  private async buildSelectClause(projection: any, client: any): Promise<string> {
+    const columns = await this.getColumns(client);
+    const keys = Object.keys(projection ?? {});
+    const excluded = keys.filter((key) => projection[key] === 0);
+    const included = keys.filter((key) => projection[key] === 1);
+    let selected = [...columns.keys()];
+    if (excluded.length > 0) {
+      selected = selected.filter((field) => !excluded.includes(field));
+    } else if (included.length > 0) {
+      selected = [...new Set(["_id", ...included])];
+    }
+    return selected
+      .map((field) => `"${this.tableName}".${this.column(columns, field)}`)
+      .join(", ");
+  }
+  async getOne(query: any, options?: any, returnOneRegister = true): Promise<any> {
+    return this.withClient(async (client) => {
+      const { whereClause, values } = await this.buildWhereClause(query, client);
+      let selectClause = await this.buildSelectClause(options?.projection, client);
       let joinClause = ""; // Aqui acumulamos os JOINs dinâmicos
-
-      if (options?.projection) {
-        const projection = options.projection;
-
-        // Identifica campos a serem excluídos (0)
-        const excludedFields = Object.keys(projection).filter(
-          (key) => projection[key] === 0
-        );
-        const includedFields = Object.keys(projection).filter(
-          (key) => projection[key] === 1
-        );
-
-        if (excludedFields.length > 0 && this.tableName !== "users") {
-          currentTableFields = await this.getTableFields(this.tableName, client);
-          const selectedFields = currentTableFields.filter(
-            (field: any) => !excludedFields.includes(field)
-          );
-          selectClause = selectedFields
-            .map((field: any) => `"${this.tableName}"."${field}"`)
-            .join(", ");
-        } else if (includedFields.length > 0 && this.tableName !== "users") {
-          selectClause = includedFields
-            .map((field) => `"${this.tableName}".${field}`)
-            .join(", ");
-        }
-      }
 
       // Implementa o `include` usando JOINs dinâmicos no PostgreSQL
       if (options?.include) {
         const includes = options.include;
-        if (!currentTableFields) {
-          currentTableFields = await this.getTableFields(this.tableName, client);
-        }
+        const currentTableFields = await this.getTableFields(this.tableName, client);
         // Itera sobre os relacionamentos especificados em `include`
         for (const relation of Object.keys(includes)) {
           if (includes[relation]) {
@@ -230,17 +343,13 @@ export class PostgresRepository extends Repository {
             ) {
               joinClause += ` LEFT JOIN "${relatedTable}" AS "${relatedAlias}" ON "${this.tableName}"."${relationField}" = "${relatedAlias}"."_id"`;
 
-              selectClause +=
-                //  isSameTable
-                //   ? ""
-                //   :
-                `, ${relatedFields
-                  .filter((field) => field !== "_id")
-                  .map(
-                    (field) =>
-                      `("${relatedAlias}"."${field}") AS "${relatedTable}${field}"`
-                  )
-                  .join(", ")}`;
+              selectClause += `, ${relatedFields
+                .filter((field) => field !== "_id")
+                .map(
+                  (field) =>
+                    `("${relatedAlias}"."${field}") AS "${relatedTable}${field}"`
+                )
+                .join(", ")}`;
             } else {
               //relacionamentos 1:n
               const joinTable = `${this.tableName}${relatedTable}`;
@@ -263,23 +372,14 @@ export class PostgresRepository extends Repository {
       }
 
       // Monta a query com SELECT e JOINs dinâmicos
-      const queryText = `SELECT ${selectClause} FROM "${this.tableName}" ${joinClause} WHERE ${whereClause}`;
+      const queryText = `SELECT ${selectClause} FROM "${this.tableName}" ${joinClause} ${whereClause}`;
       const result = await client.query(queryText, values);
 
-      return returnOneRegister ? result?.rows?.[0] : result?.rows;
-    } finally {
-      client.release();
-    }
+      return returnOneRegister ? result?.rows?.[0] ?? null : result?.rows;
+    });
   }
-  async getAll() {
-    const client = await connect();
-    try {
-      const query = `SELECT * FROM "${this.tableName}"`;
-      const result = await client.query(query);
-      return result.rows;
-    } finally {
-      client.release();
-    }
+  async getAll(query: any = {}): Promise<any> {
+    return this.getOne(query, {}, false);
   }
 
   async getPaginate(
@@ -288,155 +388,65 @@ export class PostgresRepository extends Repository {
     sort: any,
     limit = 10,
     projection: any,
-    populate = null
+    populate: any = null
   ) {
-    const client = await connect();
-    try {
-      let currentTableFields = await this.getTableFields(this.tableName, client);
-
-      // Handle projection
-      let columns = `"${this.tableName}".*`;
+    return this.withClient(async (client) => {
+      const tableFields = await this.getColumns(client);
+      let columns = await this.buildSelectClause(projection, client);
       let joinClause = ""; // Para armazenar os JOINs
-      if (projection && Object.keys(projection).length > 0) {
-        const excludedFields = Object.keys(projection).filter(
-          (key) => projection[key] === 0
-        );
-        const includedFields = Object.keys(projection).filter(
-          (key) => projection[key] === 1
-        );
-
-        if (excludedFields.length > 0) {
-          const selectedFields = currentTableFields.filter(
-            (field: any) => !excludedFields.includes(field)
-          );
-          columns = selectedFields
-            .map((field: any) => `"${this.tableName}"."${field}"`)
-            .join(", ");
-        } else if (includedFields.length > 0) {
-          columns = includedFields
-            .map((field) => `"${this.tableName}".${field}`)
-            .join(", ");
-        }
-      }
 
       // Implementação do `populate` para adicionar JOINs dinâmicos
-      if (populate) {
-        for (const relation of Object.keys(populate)) {
-          if (populate[relation]) {
-            const relationField = `${relation === "users" ? "user" : relation}Id`;
-            const relatedTable = relation === "createdBy" ? "users" : relation;
-            const relatedAlias = `${relatedTable}_alias`; // Alias para tabelas relacionadas
-
-            const isSameTable = relatedTable === this.tableName;
-            const fieldsRelated = await this.getTableFields(relatedTable, client);
-            const relatedFields = fieldsRelated?.filter?.(
-              (field) => field !== relationField
-            );
-
-            if (
-              !isSameTable &&
-              relatedFields?.length > 0 &&
-              currentTableFields?.includes?.(relationField)
-            ) {
-              // Relacionamento 1:1
-              joinClause += ` INNER JOIN "${relatedTable}" AS "${relatedAlias}" ON "${this.tableName}"."${relationField}" = "${relatedAlias}"."_id"`;
-              columns += `, ${relatedFields
-                .filter((field) => field !== "_id")
-                .map(
-                  (field) => `"${relatedAlias}"."${field}" AS "${relatedTable}${field}"`
-                )
-                .join(", ")}`;
-            }
-          }
+      for (const relation of Object.keys(populate ?? {})) {
+        const relationField = `${relation === "users" ? "user" : relation}Id`;
+        const relatedTable = relation === "createdBy" ? "users" : relation;
+        const relatedAlias = `${relatedTable}_alias`; // Alias para tabelas relacionadas
+        const relatedFields = (await this.getTableFields(relatedTable, client)).filter(
+          (field) => field !== relationField
+        );
+        if (
+          populate[relation] &&
+          relatedTable !== this.tableName &&
+          relatedFields.length > 0 &&
+          tableFields.has(relationField)
+        ) {
+          // Relacionamento 1:1
+          joinClause += ` LEFT JOIN "${relatedTable}" AS "${relatedAlias}" ON "${this.tableName}"."${relationField}" = "${relatedAlias}"."_id"`;
+          columns += `, ${relatedFields
+            .filter((field) => field !== "_id")
+            .map((field) => `"${relatedAlias}"."${field}" AS "${relatedTable}${field}"`)
+            .join(", ")}`;
         }
       }
 
-      // Handle filtering
-      let whereClause = "";
-      const filterConditions: string[] = [];
-      const filterValues: any[] = [];
-      Object.keys(fields).forEach((key) => {
-        const value = fields[key];
-        if (value === "null") {
-          filterConditions.push(`"${key}" IS NULL`);
-        } else if (key.includes("initDate")) {
-          filterConditions.push(`"${key}" > $${filterValues.length + 1}`);
-          filterValues.push(value);
-        } else if (key.includes("endDate")) {
-          filterConditions.push(`"${key}" < $${filterValues.length + 1}`);
-          filterValues.push(value);
-        } else if (typeof value === "string" || typeof value === "number") {
-          filterConditions.push(`"${key}" = $${filterValues.length + 1}`);
-          filterValues.push(value);
-        } else {
-          filterConditions.push(`"${key}" LIKE '%' || $${filterValues.length + 1} || '%'`);
-          filterValues.push(value);
-        }
-      });
-      if (filterConditions.length > 0) {
-        whereClause = `WHERE ${filterConditions.join(" AND ")}`;
-      }
-
-      // Handle sorting
-      const orderBy = Object.keys(sort)
-        .map((key) => `"${key}" ${sort[key] === -1 ? "DESC" : "ASC"}`)
+      const { whereClause, values } = await this.buildWhereClause(fields, client);
+      const orderBy = Object.keys(sort ?? {})
+        .map(
+          (key) =>
+            `${this.searchableColumn(tableFields, key)} ${sort[key] === -1 ? "DESC" : "ASC"}`
+        )
         .join(", ");
-
-      // Calculate offset
-      const offset = (page - 1) * limit;
-
-      // Construct query
-      const queryText = `SELECT ${columns} FROM "${this.tableName}" ${joinClause} ${whereClause} ORDER BY ${orderBy} LIMIT $${filterValues.length + 1} OFFSET $${filterValues.length + 2}`;
-      const queryValues = filterValues.concat([limit, offset]);
-      const result = await client.query(queryText, queryValues);
+      const offset = Math.max(0, (Number(page) - 1) * Number(limit));
+      const queryText = `SELECT ${columns} FROM "${this.tableName}" ${joinClause} ${whereClause} ${
+        orderBy ? `ORDER BY ${orderBy}` : ""
+      } LIMIT $${values.length + 1} OFFSET $${values.length + 2}`;
+      const result = await client.query(queryText, [...values, limit, offset]);
       return result.rows;
-    } finally {
-      client.release();
-    }
+    });
   }
 
   async getCount(query: any) {
-    const client = await connect();
-    try {
-      let whereClause = "";
-      const filterConditions: string[] = [];
-      const filterValues: any[] = [];
-      Object.keys(query).forEach((key) => {
-        const value = query[key];
-        if (value === "null") {
-          filterConditions.push(`"${key}" IS NULL`);
-        } else if (key.includes("initDate")) {
-          filterConditions.push(`"${key}" > $${filterValues.length + 1}`);
-          filterValues.push(value);
-        } else if (key.includes("endDate")) {
-          filterConditions.push(`"${key}" < $${filterValues.length + 1}`);
-          filterValues.push(value);
-        } else if (typeof value === "string" || typeof value === "number") {
-          filterConditions.push(`"${key}" = $${filterValues.length + 1}`);
-          filterValues.push(value);
-        } else {
-          filterConditions.push(`"${key}" LIKE '%' || $${filterValues.length + 1} || '%'`);
-          filterValues.push(value); // Adjust this accordingly if you're sanitizing your inputs
-        }
-      });
-      if (filterConditions.length > 0) {
-        whereClause = `WHERE ${filterConditions.join(" AND ")}`;
-      }
-
-      const queryText = `SELECT COUNT(*) FROM "${this.tableName}" ${whereClause ? `${whereClause}` : ""}`;
-      const result = await client.query(queryText, filterValues);
-      return result.rows[0].count;
-    } finally {
-      client.release();
-    }
+    return this.withClient(async (client) => {
+      const { whereClause, values } = await this.buildWhereClause(query, client);
+      const queryText = `SELECT COUNT(*) FROM "${this.tableName}" ${whereClause}`;
+      const result = await client.query(queryText, values);
+      return Number(result.rows[0].count);
+    });
   }
+  /** `query.text` must come from SQLQueryBuilder with fixed SQL; input goes in `values`. */
   async aggregate(query: any) {
-    const client = await connect();
-    try {
-      const result = await client.query(query.text.replace(/\\/g, ""), query.values);
+    return this.withClient(async (client) => {
+      const result = await client.query(query.text, query.values);
       return result.rows;
-    } finally {
-      client.release();
-    }
+    });
   }
 }

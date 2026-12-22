@@ -1,4 +1,5 @@
 import { idSchema } from "@/application/types/id";
+import { listFilters, listQuerySchema } from "../listQuerySchema";
 
 const bodyAddServiceJsonSchema = {
   type: "object",
@@ -57,6 +58,7 @@ export const addServicePostSchema = {
 
 const queryStringJsonLoadServiceSchema = {
   type: "object",
+  additionalProperties: false,
   properties: {
     _id: idSchema,
   },
@@ -96,6 +98,7 @@ export const loadServiceGetSchema = {
 const deleteServiceResponse = { type: "boolean" };
 const queryStringJsonDeleteServiceSchema = {
   type: "object",
+  additionalProperties: false,
   properties: {
     _id: idSchema,
   },
@@ -113,6 +116,7 @@ export const deleteServiceSchema = {
 };
 const queryStringJsonUpdateServiceSchema = {
   type: "object",
+  additionalProperties: false,
   properties: {
     _id: idSchema,
   },
@@ -165,15 +169,7 @@ export const updateServiceSchema = {
     },
   },
 };
-const queryStringJsonLoadServiceByPageSchema = {
-  type: "object",
-  properties: {
-    page: { type: "integer", minimum: 1 },
-    sortBy: { type: "string" },
-    typeSort: { type: "string" },
-  },
-  required: ["page"],
-};
+const queryStringJsonLoadServiceByPageSchema = listQuerySchema(listFilters.Service);
 const loadServiceByPageResponse = {
   type: "object",
   properties: {

@@ -1,4 +1,5 @@
 import { idSchema } from "@/application/types/id";
+import { listFilters, listQuerySchema } from "../listQuerySchema";
 
 const bodyAddTweetJsonSchema = {
   type: "object",
@@ -40,6 +41,7 @@ export const addTweetPostSchema = {
 
 const queryStringJsonLoadTweetSchema = {
   type: "object",
+  additionalProperties: false,
   properties: {
     _id: idSchema,
   },
@@ -101,6 +103,7 @@ export const loadTweetGetSchema = {
 const deleteTweetResponse = { type: "boolean" };
 const queryStringJsonDeleteTweetSchema = {
   type: "object",
+  additionalProperties: false,
   properties: {
     _id: idSchema,
   },
@@ -118,6 +121,7 @@ export const deleteTweetSchema = {
 };
 const queryStringJsonUpdateTweetSchema = {
   type: "object",
+  additionalProperties: false,
   properties: {
     _id: idSchema,
   },
@@ -153,16 +157,7 @@ export const updateTweetSchema = {
     },
   },
 };
-const queryStringJsonLoadTweetByPageSchema = {
-  type: "object",
-  properties: {
-    page: { type: "integer", minimum: 1 },
-    sortBy: { type: "string" },
-    typeSort: { type: "string" },
-    tweetId: { type: "string", nullable: true },
-  },
-  required: ["page"],
-};
+const queryStringJsonLoadTweetByPageSchema = listQuerySchema(listFilters.Tweet);
 const loadTweetByPageResponse = {
   type: "object",
   properties: {

@@ -1,4 +1,5 @@
 import { idSchema } from "@/application/types/id";
+import { listFilters, listQuerySchema } from "../listQuerySchema";
 
 const bodyAddRatingJsonSchema = {
   type: "object",
@@ -44,6 +45,7 @@ export const addRatingPostSchema = {
 
 const queryStringJsonLoadRatingSchema = {
   type: "object",
+  additionalProperties: false,
   properties: {
     _id: idSchema,
   },
@@ -80,6 +82,7 @@ export const loadRatingGetSchema = {
 const deleteRatingResponse = { type: "boolean" };
 const queryStringJsonDeleteRatingSchema = {
   type: "object",
+  additionalProperties: false,
   properties: {
     _id: idSchema,
   },
@@ -97,6 +100,7 @@ export const deleteRatingSchema = {
 };
 const queryStringJsonUpdateRatingSchema = {
   type: "object",
+  additionalProperties: false,
   properties: {
     _id: idSchema,
   },
@@ -129,15 +133,7 @@ export const updateRatingSchema = {
     },
   },
 };
-const queryStringJsonLoadRatingByPageSchema = {
-  type: "object",
-  properties: {
-    page: { type: "integer", minimum: 1 },
-    sortBy: { type: "string" },
-    typeSort: { type: "string" },
-  },
-  required: ["page"],
-};
+const queryStringJsonLoadRatingByPageSchema = listQuerySchema(listFilters.Rating);
 const loadRatingByPageResponse = {
   type: "object",
   properties: {

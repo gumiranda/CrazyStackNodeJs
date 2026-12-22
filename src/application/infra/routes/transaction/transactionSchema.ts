@@ -1,4 +1,5 @@
 import { idSchema } from "@/application/types/id";
+import { listFilters, listQuerySchema } from "../listQuerySchema";
 import { webHookBody } from "../webhooks/paymentSchema";
 
 const bodyAddTransactionJsonSchema = {
@@ -36,6 +37,7 @@ export const addTransactionPostSchema = {
 
 const queryStringJsonLoadTransactionSchema = {
   type: "object",
+  additionalProperties: false,
   properties: {
     _id: idSchema,
   },
@@ -54,6 +56,7 @@ export const loadTransactionGetSchema = {
 const deleteTransactionResponse = { type: "boolean" };
 const queryStringJsonDeleteTransactionSchema = {
   type: "object",
+  additionalProperties: false,
   properties: {
     _id: idSchema,
   },
@@ -71,6 +74,7 @@ export const deleteTransactionSchema = {
 };
 const queryStringJsonUpdateTransactionSchema = {
   type: "object",
+  additionalProperties: false,
   properties: {
     _id: idSchema,
   },
@@ -101,15 +105,7 @@ export const updateTransactionSchema = {
     },
   },
 };
-const queryStringJsonLoadTransactionByPageSchema = {
-  type: "object",
-  properties: {
-    page: { type: "integer", minimum: 1 },
-    sortBy: { type: "string" },
-    typeSort: { type: "string" },
-  },
-  required: ["page"],
-};
+const queryStringJsonLoadTransactionByPageSchema = listQuerySchema(listFilters.Transaction);
 const loadTransactionByPageResponse = {
   type: "object",
   properties: {

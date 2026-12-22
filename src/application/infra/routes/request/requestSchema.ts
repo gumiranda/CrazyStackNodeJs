@@ -1,4 +1,5 @@
 import { idSchema } from "@/application/types/id";
+import { listFilters, listQuerySchema } from "../listQuerySchema";
 
 const bodyAddRequestJsonSchema = {
   type: "object",
@@ -87,6 +88,7 @@ export const addRequestPostSchema = {
 
 const queryStringJsonLoadRequestSchema = {
   type: "object",
+  additionalProperties: false,
   properties: {
     _id: idSchema,
   },
@@ -133,6 +135,7 @@ export const loadRequestGetSchema = {
 const deleteRequestResponse = { type: "boolean" };
 const queryStringJsonDeleteRequestSchema = {
   type: "object",
+  additionalProperties: false,
   properties: {
     _id: idSchema,
   },
@@ -150,6 +153,7 @@ export const deleteRequestSchema = {
 };
 const queryStringJsonUpdateRequestSchema = {
   type: "object",
+  additionalProperties: false,
   properties: {
     _id: idSchema,
   },
@@ -216,15 +220,7 @@ export const updateRequestSchema = {
     },
   },
 };
-const queryStringJsonLoadRequestByPageSchema = {
-  type: "object",
-  properties: {
-    page: { type: "integer", minimum: 1 },
-    sortBy: { type: "string" },
-    typeSort: { type: "string" },
-  },
-  required: ["page"],
-};
+const queryStringJsonLoadRequestByPageSchema = listQuerySchema(listFilters.Request);
 const loadRequestByPageResponse = {
   type: "object",
   properties: {

@@ -1,4 +1,5 @@
 import { idSchema } from "@/application/types/id";
+import { listFilters, listQuerySchema } from "../listQuerySchema";
 
 const pagarmeSubscription = {
   type: "object",
@@ -111,6 +112,7 @@ export const addSubscriptionPostSchema = {
 
 const queryStringJsonLoadSubscriptionSchema = {
   type: "object",
+  additionalProperties: false,
   properties: {
     globalID: { type: "string" },
   },
@@ -147,6 +149,7 @@ export const loadSubscriptionGetSchema = {
 const deleteSubscriptionResponse = { type: "boolean" };
 const queryStringJsonDeleteSubscriptionSchema = {
   type: "object",
+  additionalProperties: false,
   properties: {
     globalID: { type: "string" },
   },
@@ -164,6 +167,7 @@ export const deleteSubscriptionSchema = {
 };
 const queryStringJsonUpdateSubscriptionSchema = {
   type: "object",
+  additionalProperties: false,
   properties: {
     globalID: { type: "string" },
   },
@@ -206,15 +210,7 @@ export const updateSubscriptionSchema = {
     },
   },
 };
-const queryStringJsonLoadSubscriptionByPageSchema = {
-  type: "object",
-  properties: {
-    page: { type: "integer", minimum: 1 },
-    sortBy: { type: "string" },
-    typeSort: { type: "string" },
-  },
-  required: ["page"],
-};
+const queryStringJsonLoadSubscriptionByPageSchema = listQuerySchema(listFilters.Subscription);
 const loadSubscriptionByPageResponse = {
   type: "object",
   properties: {

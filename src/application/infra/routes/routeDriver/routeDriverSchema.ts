@@ -1,4 +1,5 @@
 import { idSchema } from "@/application/types/id";
+import { listFilters, listQuerySchema } from "../listQuerySchema";
 
 const bodyAddRouteDriverJsonSchema = {
   type: "object",
@@ -41,6 +42,7 @@ export const addRouteDriverPostSchema = {
 
 const queryStringJsonLoadRouteDriverSchema = {
   type: "object",
+  additionalProperties: false,
   properties: {
     _id: idSchema,
   },
@@ -72,6 +74,7 @@ export const loadRouteDriverGetSchema = {
 const deleteRouteDriverResponse = { type: "boolean" };
 const queryStringJsonDeleteRouteDriverSchema = {
   type: "object",
+  additionalProperties: false,
   properties: {
     _id: idSchema,
   },
@@ -89,9 +92,12 @@ export const deleteRouteDriverSchema = {
 };
 const queryStringJsonUpdateRouteDriverSchema = {
   type: "object",
+  additionalProperties: false,
   properties: {
     routeId: { type: "string" },
     _id: { type: "string" },
+    lat: { type: "number" },
+    lng: { type: "number" },
   },
   required: ["routeId", "_id"],
 };
@@ -114,15 +120,7 @@ export const updateRouteDriverSchema = {
     // },
   },
 };
-const queryStringJsonLoadRouteDriverByPageSchema = {
-  type: "object",
-  properties: {
-    page: { type: "integer", minimum: 1 },
-    sortBy: { type: "string" },
-    typeSort: { type: "string" },
-  },
-  required: ["page"],
-};
+const queryStringJsonLoadRouteDriverByPageSchema = listQuerySchema(listFilters.RouteDriver);
 const loadRouteDriverByPageResponse = {
   type: "object",
   properties: {

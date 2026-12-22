@@ -1,4 +1,5 @@
 import { idSchema } from "@/application/types/id";
+import { listFilters, listQuerySchema } from "../listQuerySchema";
 export const ownerFields = {
   description: { type: "string" },
   haveDelivery: { type: "boolean", nullable: true },
@@ -203,7 +204,8 @@ export const addOwnerPostSchema = {
 
 const queryStringJsonLoadOwnerSchema = {
   type: "object",
-  properties: {},
+  additionalProperties: false,
+  properties: { _id: idSchema, createdById: idSchema },
   required: [],
 };
 const loadOwnerResponse = {
@@ -319,6 +321,7 @@ export const loadOwnerGetSchema = {
 const deleteOwnerResponse = { type: "boolean" };
 const queryStringJsonDeleteOwnerSchema = {
   type: "object",
+  additionalProperties: false,
   properties: {
     _id: idSchema,
   },
@@ -336,6 +339,7 @@ export const deleteOwnerSchema = {
 };
 const queryStringJsonUpdateOwnerSchema = {
   type: "object",
+  additionalProperties: false,
   properties: {
     _id: idSchema,
   },
@@ -528,15 +532,7 @@ export const updateOwnerSchema = {
     },
   },
 };
-const queryStringJsonLoadOwnerByPageSchema = {
-  type: "object",
-  properties: {
-    page: { type: "integer", minimum: 1 },
-    sortBy: { type: "string" },
-    typeSort: { type: "string" },
-  },
-  required: ["page"],
-};
+const queryStringJsonLoadOwnerByPageSchema = listQuerySchema(listFilters.Owner);
 const loadOwnerByPageResponse = {
   type: "object",
   properties: {
