@@ -1,5 +1,4 @@
 import { fakeRouteDriverEntity } from "@/slices/routeDriver/entities/RouteDriverEntity.spec";
-import { RouteDriverEntity } from "@/slices/routeDriver/entities";
 import { DeleteRouteDriverRepository } from "@/slices/routeDriver/repositories/contracts";
 import MockDate from "mockdate";
 

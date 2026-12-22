@@ -20,7 +20,7 @@ import { pool } from "@/application/infra/database/postgres";
 export const isMongo = whiteLabel.database === "mongodb";
 
 const TEST_DATABASE = /^postgres:\/\/[^@]+@127\.0\.0\.1:56432\/crazystack_test(\?|$)/;
-const resetPostgres = async () => {
+export const resetPostgres = async () => {
   if (!TEST_DATABASE.test(env.databaseUrl)) {
     throw new Error("Only the database of docker-compose.test.yml can be erased");
   }

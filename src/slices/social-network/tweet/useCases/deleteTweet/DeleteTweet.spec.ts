@@ -1,5 +1,4 @@
 import { fakeTweetEntity } from "@/slices/social-network/tweet/entities/TweetEntity.spec";
-import { TweetEntity } from "@/slices/social-network/tweet/entities";
 import { DeleteTweetRepository } from "@/slices/social-network/tweet/repositories/contracts";
 import MockDate from "mockdate";
 

@@ -1,3 +1,4 @@
+import { randomUUID } from "crypto";
 import { at, Client, insert, makeClient, requestBody, Salon } from "./scenario";
 
 const PLACE = { name: "Centro", location: { lat: -5.79, lng: -35.2 } };
@@ -23,7 +24,11 @@ const contents: Record<string, (context: any) => any> = {
     directions: "{}",
   }),
   order: ({ participants }) => ({ ...participants, totalValue: 10 }),
-  photo: ({ key }) => ({ url: "https://storage/file", key, provider: "cloudflare_r2" }),
+  photo: () => ({
+    url: "https://storage/file",
+    key: `uploads/${randomUUID()}`,
+    provider: "cloudflare_r2",
+  }),
   place: ({ ownerId }) => ({ ownerId }),
   product: () => ({ quantity: 1 }),
   rating: () => ({ ratingType: "service", ratings: [{ value: 5 }] }),

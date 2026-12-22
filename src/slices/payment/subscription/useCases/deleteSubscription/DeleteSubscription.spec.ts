@@ -1,5 +1,4 @@
 import { fakeSubscriptionEntity } from "@/slices/payment/subscription/entities/SubscriptionEntity.spec";
-import { SubscriptionEntity } from "@/slices/payment/subscription/entities";
 import { DeleteSubscriptionRepository } from "@/slices/payment/subscription/repositories/contracts";
 import MockDate from "mockdate";
 

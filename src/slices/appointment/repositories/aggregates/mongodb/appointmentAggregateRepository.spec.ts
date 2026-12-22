@@ -1,4 +1,7 @@
-import { fakeAvailableTimesEntity, fakeQueryAvailableTimesRepository } from "@/slices/appointment/entities/AppointmentEntity.spec";
+import {
+  fakeAvailableTimesEntity,
+  fakeQueryAvailableTimesRepository,
+} from "@/slices/appointment/entities/AppointmentEntity.spec";
 import { Query } from "@/application/types";
 import MockDate from "mockdate";
 import { mock, MockProxy } from "jest-mock-extended";

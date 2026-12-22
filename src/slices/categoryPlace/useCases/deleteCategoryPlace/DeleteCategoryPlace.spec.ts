@@ -1,5 +1,4 @@
 import { fakeCategoryPlaceEntity } from "@/slices/categoryPlace/entities/CategoryPlaceEntity.spec";
-import { CategoryPlaceEntity } from "@/slices/categoryPlace/entities";
 import { DeleteCategoryPlaceRepository } from "@/slices/categoryPlace/repositories/contracts";
 import MockDate from "mockdate";
 

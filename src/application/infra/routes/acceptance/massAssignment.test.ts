@@ -121,7 +121,7 @@ describe("Fields that only the server decides", () => {
   test("a client cannot give points to themselves or write an order", async () => {
     const salon = await makeSalon();
     const client = await makeClient();
-    for (const name of ["fidelity", "order"]) {
+    for (const name of ["fidelity", "order", "recurrence"]) {
       const { status } = await api(client, "POST", `/${name}/add`, {
         name: "fraude",
         ownerId: String(salon.ownerId),
@@ -136,7 +136,7 @@ describe("Fields that only the server decides", () => {
   test("a salon cannot write in the name of another one", async () => {
     const salon = await makeSalon();
     const victim = await makeSalon();
-    for (const name of ["fidelity", "order", "place"]) {
+    for (const name of ["fidelity", "order", "place", "recurrence"]) {
       const body = {
         name: "alheio",
         ownerId: String(victim.ownerId),

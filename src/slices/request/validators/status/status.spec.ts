@@ -254,7 +254,7 @@ describe("Testing status validators", () => {
     }
   );
 });
-const statusTypes = [
+const _statusTypes = [
   "status 0 é solicitado",
   "status 1 é confirmado",
   "status 2 é cancelado pelo owner",
@@ -268,7 +268,7 @@ const statusTypes = [
   "status 10 é quando o owner efetiva o pedido, nesse momento é criado um registro em order",
   "status 11 é quando o cliente avalia pedido já efetivado",
 ];
-const rules = [
+const _rules = [
   "status só pode ser 0 se for passado no addRequest, no update não pode",
   //  "status só pode ser 1 se status anterior for 0 e se o agendamento tiver data de início no futuro",
   "status só pode ser 2 se status anterior for 0 e se o agendamento tiver data de início no futuro e esse futuro for maior que 50 min",

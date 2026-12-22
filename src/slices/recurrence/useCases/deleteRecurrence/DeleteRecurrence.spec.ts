@@ -1,5 +1,4 @@
 import { fakeRecurrenceEntity } from "@/slices/recurrence/entities/RecurrenceEntity.spec";
-import { RecurrenceEntity } from "@/slices/recurrence/entities";
 import { DeleteRecurrenceRepository } from "@/slices/recurrence/repositories/contracts";
 import MockDate from "mockdate";
 

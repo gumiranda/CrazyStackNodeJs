@@ -1,5 +1,4 @@
 import { fakeRatingResultEntity } from "@/slices/ratingResult/entities/RatingResultEntity.spec";
-import { RatingResultEntity } from "@/slices/ratingResult/entities";
 import { DeleteRatingResultRepository } from "@/slices/ratingResult/repositories/contracts";
 import MockDate from "mockdate";
 

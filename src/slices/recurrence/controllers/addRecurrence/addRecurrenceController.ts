@@ -3,6 +3,7 @@ import {
   HttpRequest,
   HttpResponse,
   Validation,
+  assertOwnBusiness,
   badRequest,
   ok,
 } from "@/application/helpers";
@@ -21,6 +22,7 @@ export class AddRecurrenceController extends Controller {
     if (errors?.length > 0) {
       return badRequest(errors);
     }
+    assertOwnBusiness(httpRequest);
     const recurrenceCreated = await this.addRecurrence({
       ...httpRequest?.body,
       createdById: httpRequest?.userId,

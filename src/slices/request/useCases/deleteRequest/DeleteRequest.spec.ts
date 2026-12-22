@@ -1,5 +1,4 @@
 import { fakeRequestEntity } from "@/slices/request/entities/RequestEntity.spec";
-import { RequestEntity } from "@/slices/request/entities";
 import { DeleteRequestRepository } from "@/slices/request/repositories/contracts";
 import MockDate from "mockdate";
 

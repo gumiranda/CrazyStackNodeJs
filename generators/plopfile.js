@@ -102,7 +102,7 @@ const useCasesCreations = [
   {
     type: "add",
     path: "../src/slices/{{camelCase name}}/repositories/contracts/Load{{pascalCase name}}ByPageRepository.ts",
-    templateFile: "./templates/repositories/contracts/loadDomainByPageRepository.ts.hbs",
+    templateFile: "./templates/repositories/contracts/LoadDomainByPageRepository.ts.hbs",
   },
   {
     type: "add",

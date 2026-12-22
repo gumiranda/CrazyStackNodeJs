@@ -1,7 +1,9 @@
 import { idSchema } from "@/application/types/id";
+import { listQuerySchema } from "../listQuerySchema";
 
 const bodyAdd{{pascalCase name}}JsonSchema = {
   type: "object",
+  additionalProperties: false,
   required: ["name"],
   properties: {
     name: { type: "string" },
@@ -34,6 +36,7 @@ export const add{{pascalCase name}}PostSchema = {
 
 const queryStringJsonLoad{{pascalCase name}}Schema = {
   type: "object",
+  additionalProperties: false,
   properties: {
     _id: idSchema,
   },
@@ -61,6 +64,7 @@ export const load{{pascalCase name}}GetSchema = {
 const delete{{pascalCase name}}Response = { type: "boolean" };
 const queryStringJsonDelete{{pascalCase name}}Schema = {
   type: "object",
+  additionalProperties: false,
   properties: {
     _id: idSchema,
   },
@@ -77,6 +81,7 @@ export const delete{{pascalCase name}}Schema = {
 };
 const queryStringJsonUpdate{{pascalCase name}}Schema = {
   type: "object",
+  additionalProperties: false,
   properties: {
     _id: idSchema,
   },
@@ -92,6 +97,7 @@ const update{{pascalCase name}}Response = {
 };
 const update{{pascalCase name}}Body = {
   type: "object",
+  additionalProperties: false,
   properties: {
     name: { type: "string" },
   },
@@ -106,15 +112,13 @@ export const update{{pascalCase name}}Schema = {
     },
   },
 };
-const queryStringJsonLoad{{pascalCase name}}ByPageSchema = {
-  type: "object",
-  properties: {
-    page: { type: "integer", minimum: 1 },
-    sortBy: { type: "string" },
-    typeSort: { type: "string" },
-  },
-  required: ["page"],
-};
+// What the list can be filtered and sorted by. Never add credentials or personal data.
+const queryStringJsonLoad{{pascalCase name}}ByPageSchema = listQuerySchema({
+  _id: { type: "string" },
+  createdById: { type: "string" },
+  name: { type: "string" },
+  active: { type: "boolean" },
+});
 const load{{pascalCase name}}ByPageResponse = {
   type: "object",
   properties: {

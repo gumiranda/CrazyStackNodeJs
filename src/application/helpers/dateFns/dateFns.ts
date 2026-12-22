@@ -136,7 +136,9 @@ export const eachMinuteOfInterval = (dirtyInterval: any, options: Options): Date
     const stepDivided = Math.floor(floorStep / step);
     while (currentStep <= stepDivided) {
       dateWithMinutes = addMinutesDateFns(dateWithMinutes, step);
-      dateWithMinutes.getTime() <= endTime && dates.push(toDateDateFns(dateWithMinutes));
+      if (dateWithMinutes.getTime() <= endTime) {
+        dates.push(toDateDateFns(dateWithMinutes));
+      }
       currentStep += 1;
     }
     currentDate = addMinutesDateFns(currentDate, step);

@@ -48,7 +48,7 @@ describe("Load{{pascalCase name}}ByPageController", () => {
     });
     expect(result).toEqual(ok(fake{{pascalCase name}}Paginated));
     expect(load{{pascalCase name}}ByPage).toHaveBeenCalledWith({
-      fields: fakeQueryParams,
+      fields: { ...fakeQueryParams, createdById: fakeUserEntity?._id },
       options: { sort: { [fakeRestQuery?.sortBy]: 1 }, page: fakeRestQuery?.page },
     });
     expect(load{{pascalCase name}}ByPage).toHaveBeenCalledTimes(1);
@@ -60,7 +60,7 @@ describe("Load{{pascalCase name}}ByPageController", () => {
     });
     expect(result).toEqual(ok(fake{{pascalCase name}}Paginated));
     expect(load{{pascalCase name}}ByPage).toHaveBeenCalledWith({
-      fields: fakeQueryParams,
+      fields: { ...fakeQueryParams, createdById: fakeUserEntity?._id },
       options: { sort: { [fakeRestQuery?.sortBy]: -1 }, page: fakeRestQuery?.page },
     });
     expect(load{{pascalCase name}}ByPage).toHaveBeenCalledTimes(1);

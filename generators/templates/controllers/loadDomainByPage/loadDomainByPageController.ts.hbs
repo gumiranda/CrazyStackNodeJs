@@ -5,6 +5,7 @@ import {
   Validation,
   badRequest,
   ok,
+  scopeToUser,
 } from "@/application/helpers";
 import { Controller } from "@/application/infra/contracts";
 import { Load{{pascalCase name}}ByPage } from "@/slices/{{camelCase name}}/useCases";
@@ -22,7 +23,7 @@ export class Load{{pascalCase name}}ByPageController extends Controller {
       return badRequest(errors);
     }
     const { page, sortBy = "createdAt", typeSort = "asc", ...rest } = httpRequest?.query || {};
-    const fields = rest;
+    const fields = scopeToUser(httpRequest, rest);
     const sort = { [sortBy]: typeSort === "asc" ? 1 : -1 };
     const options = { sort, page };
     const {{camelCase name}}Loaded = await this.load{{pascalCase name}}ByPage({

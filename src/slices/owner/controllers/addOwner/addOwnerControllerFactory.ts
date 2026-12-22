@@ -1,6 +1,7 @@
 import { makeLogController } from "@/application/decorators/logControllerFactory";
 import { makeValidationComposite } from "@/application/factories";
 import { Controller } from "@/application/infra/contracts";
+import { runInTransaction } from "@/application/infra/database/transaction";
 import { makeAddOwnerFactory, makeLoadOwnerFactory } from "@/slices/owner/useCases";
 import { AddOwnerController } from "@/slices/owner/controllers";
 import { makeUpdateUserFactory } from "@/slices/user/useCases";
@@ -20,7 +21,8 @@ export const makeAddOwnerController = (): Controller => {
       makeValidationComposite(requiredFields),
       makeAddOwnerFactory(),
       makeLoadOwnerFactory(),
-      makeUpdateUserFactory()
+      makeUpdateUserFactory(),
+      runInTransaction
     )
   );
 };

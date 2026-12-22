@@ -3,9 +3,14 @@ import { listFilters, listQuerySchema } from "../listQuerySchema";
 
 const bodyAddPhotoJsonSchema = {
   type: "object",
+  additionalProperties: false,
   required: ["key", "url", "provider", "expiresIn", "expiresInSeconds"],
   properties: {
-    key: { type: "string" },
+    // Only the keys that the upload creates: who registers a key can read and delete the file
+    key: {
+      type: "string",
+      pattern: "^uploads/[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$",
+    },
     url: { type: "string" },
     provider: { type: "string" },
     expiresIn: { type: "string" },

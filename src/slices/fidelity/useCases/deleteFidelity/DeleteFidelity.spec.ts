@@ -1,5 +1,4 @@
 import { fakeFidelityEntity } from "@/slices/fidelity/entities/FidelityEntity.spec";
-import { FidelityEntity } from "@/slices/fidelity/entities";
 import { DeleteFidelityRepository } from "@/slices/fidelity/repositories/contracts";
 import MockDate from "mockdate";
 

@@ -1,5 +1,4 @@
 import { fakeAppointmentEntity } from "@/slices/appointment/entities/AppointmentEntity.spec";
-import { AppointmentEntity } from "@/slices/appointment/entities";
 import { DeleteAppointmentRepository } from "@/slices/appointment/repositories/contracts";
 import MockDate from "mockdate";
 

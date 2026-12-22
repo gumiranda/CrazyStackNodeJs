@@ -8,6 +8,7 @@ import { MissingParamError } from "@/application/errors";
 import { fakeUserEntity } from "@/slices/user/entities/UserEntity.spec";
 
 describe("AddRecurrenceController", () => {
+  const userLogged: any = { role: "owner", ownerId: fakeRecurrenceEntity?.ownerId };
   let testInstance: AddRecurrenceController;
   let addRecurrence: jest.Mock;
   let validation: MockProxy<Validation>;
@@ -31,7 +32,7 @@ describe("AddRecurrenceController", () => {
     expect(testInstance).toBeInstanceOf(Controller);
   });
   test("should call validation with correct params", async () => {
-    await testInstance.execute({ body: fakeRecurrenceEntity });
+    await testInstance.execute({ body: fakeRecurrenceEntity, userLogged });
     expect(validation.validate).toHaveBeenCalledWith(fakeRecurrenceEntity);
     expect(validation.validate).toHaveBeenCalledTimes(1);
   });
@@ -39,6 +40,7 @@ describe("AddRecurrenceController", () => {
     const result = await testInstance.execute({
       body: fakeRecurrenceEntity,
       userId: fakeUserEntity?._id,
+      userLogged,
     });
     expect(result).toEqual(
       ok({
@@ -57,12 +59,16 @@ describe("AddRecurrenceController", () => {
     const result = testInstance.execute({
       body: fakeRecurrenceEntity,
       userId: fakeUserEntity?._id,
+      userLogged,
     });
     await expect(result).rejects.toThrow(new Error("error"));
   });
   test("should return bad request if i dont pass any required field", async () => {
     validation.validate.mockReturnValueOnce([new MissingParamError("name")]);
-    const httpResponse = await testInstance.execute({ body: fakeRecurrenceEntity });
+    const httpResponse = await testInstance.execute({
+      body: fakeRecurrenceEntity,
+      userLogged,
+    });
     expect(httpResponse).toEqual(badRequest([new MissingParamError("name")]));
   });
 });

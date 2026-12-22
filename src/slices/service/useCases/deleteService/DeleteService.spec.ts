@@ -1,5 +1,4 @@
 import { fakeServiceEntity } from "@/slices/service/entities/ServiceEntity.spec";
-import { ServiceEntity } from "@/slices/service/entities";
 import { DeleteServiceRepository } from "@/slices/service/repositories/contracts";
 import MockDate from "mockdate";
 

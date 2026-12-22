@@ -1,3 +1,4 @@
+import { randomUUID } from "crypto";
 import { makeRecord, makeRequest } from "@/application/helpers/mocks/records";
 import {
   Api,
@@ -21,9 +22,10 @@ const HASH = "$2b$12$abcdefghijklmnopqrstuuJ8Z1a2b3c4d5e6f7g8h9i0jklmnopqr";
 /** What each account can reach: with no login, from another salon or from another client. */
 describe("Isolation of the accounts", () => {
   let api: Api;
+  let fastify: any;
   let stop: () => Promise<void>;
   beforeAll(async () => {
-    ({ api, stop } = await startApi());
+    ({ api, fastify, stop } = await startApi());
   });
   afterAll(() => stop());
 
@@ -242,9 +244,73 @@ describe("Isolation of the accounts", () => {
   describe("photos", () => {
     const storage = {
       delete: jest.spyOn(CloudflareR2UploadProvider.prototype, "delete"),
+      uploadFile: jest.spyOn(CloudflareR2UploadProvider.prototype, "uploadFile"),
     };
     beforeEach(() => {
-      storage.delete.mockReset().mockResolvedValue(undefined as any);
+      storage.delete.mockReset().mockResolvedValue(true);
+      storage.uploadFile.mockReset().mockImplementation(async (file) => {
+        // Reads until the end, as the real one
+        for await (const _ of file.file);
+        return { url: "https://storage/file", key: `uploads/${randomUUID()}` };
+      });
+    });
+    const upload = async (person: any, type: string, size: number) => {
+      const boundary = "limit";
+      const response = await fastify.inject({
+        method: "POST",
+        url: "/api/uploadPhoto",
+        headers: {
+          authorization: person.token,
+          "content-type": `multipart/form-data; boundary=${boundary}`,
+        },
+        payload:
+          `--${boundary}\r\nContent-Disposition: form-data; name="file"; filename="a"\r\n` +
+          `Content-Type: ${type}\r\n\r\n${"x".repeat(size)}\r\n--${boundary}--\r\n`,
+      });
+      return response.statusCode;
+    };
+    const photosOf = (person: any) => find("photo", { createdById: person._id });
+
+    test("a photo should be stored with its record", async () => {
+      const { owner } = await makeSalon();
+      expect(await upload(owner, "image/jpeg", 1000)).toBe(200);
+      expect(await photosOf(owner)).toHaveLength(1);
+      expect(storage.delete).not.toHaveBeenCalled();
+    });
+    test("a photo above the limit should not be stored in pieces", async () => {
+      const { owner } = await makeSalon();
+      expect(await upload(owner, "image/jpeg", 1000001)).toBe(413);
+      expect(await photosOf(owner)).toHaveLength(0);
+      expect(storage.delete).toHaveBeenCalledTimes(1);
+    });
+    test.each(["text/html", "image/svg+xml", "application/pdf"])(
+      "%s is not a photo",
+      async (type) => {
+        const { owner } = await makeSalon();
+        expect(await upload(owner, type, 10)).toBe(400);
+        expect(storage.uploadFile).not.toHaveBeenCalled();
+      }
+    );
+    test("a file without a record should not stay in the storage", async () => {
+      const { owner } = await makeSalon();
+      const restore = failOnce("add", "photo");
+      expect(await upload(owner, "image/png", 10)).toBe(500);
+      restore();
+      expect(storage.delete).toHaveBeenCalledTimes(1);
+    });
+    test("nobody should register a file that did not come from an upload", async () => {
+      const { owner } = await makeSalon();
+      for (const key of ["backups/dump.sql", "uploads/../backups/dump.sql", "uploads/a"]) {
+        const { status } = await api(owner, "POST", "/photo/add", {
+          url: "https://storage/file",
+          key,
+          provider: "cloudflare_r2",
+          expiresIn: "60",
+          expiresInSeconds: "60",
+        });
+        expect({ key, status }).toEqual({ key, status: 400 });
+      }
+      expect(await photosOf(owner)).toHaveLength(0);
     });
     const remove = (person: any, _id: any) =>
       api(person, "DELETE", `/photo/delete?_id=${_id}`);

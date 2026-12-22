@@ -747,6 +747,17 @@ BEGIN
     END IF;
 END $$;
 
+-- Gravacoes simultaneas na agenda do mesmo profissional entram em fila. Sem isso, a regra
+-- acima faz uma esperar pela outra e o banco derruba todas por deadlock.
+CREATE OR REPLACE FUNCTION queue_by_professional() RETURNS trigger AS $$
+BEGIN
+    PERFORM pg_advisory_xact_lock(hashtext(NEW."professionalId"::text));
+    RETURN NEW;
+END $$ LANGUAGE plpgsql;
+DROP TRIGGER IF EXISTS "queue_by_professional" ON appointment;
+CREATE TRIGGER "queue_by_professional" BEFORE INSERT OR UPDATE ON appointment
+    FOR EACH ROW EXECUTE FUNCTION queue_by_professional();
+
 CREATE TABLE IF NOT EXISTS errors (
     "_id" UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
     "domain" VARCHAR(255),

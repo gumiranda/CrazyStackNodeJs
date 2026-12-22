@@ -1,6 +1,7 @@
 /* eslint-disable @typescript-eslint/no-var-requires */
 import "./application/infra/config/module-alias";
-import { env, routes, MongoHelper, ensureMongoIndexes } from "@/application/infra";
+import { env, MongoHelper, ensureMongoIndexes } from "@/application/infra";
+import { routes } from "@/application/infra/routes";
 import Fastify, { FastifyInstance } from "fastify";
 import { STATUS_CODES } from "http";
 import cors from "@fastify/cors";

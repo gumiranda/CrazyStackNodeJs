@@ -1,5 +1,4 @@
 import { fakeProductEntity } from "@/slices/product/entities/ProductEntity.spec";
-import { ProductEntity } from "@/slices/product/entities";
 import { DeleteProductRepository } from "@/slices/product/repositories/contracts";
 import MockDate from "mockdate";
 

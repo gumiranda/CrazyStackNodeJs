@@ -1,5 +1,4 @@
 import { fakeOwnerEntity } from "@/slices/owner/entities/OwnerEntity.spec";
-import { OwnerEntity } from "@/slices/owner/entities";
 import { DeleteOwnerRepository } from "@/slices/owner/repositories/contracts";
 import MockDate from "mockdate";
 

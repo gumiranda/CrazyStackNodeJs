@@ -1,5 +1,4 @@
 import { fakeOrderEntity } from "@/slices/order/entities/OrderEntity.spec";
-import { OrderEntity } from "@/slices/order/entities";
 import { DeleteOrderRepository } from "@/slices/order/repositories/contracts";
 import MockDate from "mockdate";
 

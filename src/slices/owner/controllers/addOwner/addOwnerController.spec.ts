@@ -34,7 +34,13 @@ describe("AddOwnerController", () => {
     MockDate.reset();
   });
   beforeEach(() => {
-    testInstance = new AddOwnerController(validation, addOwner, loadOwner, updateUser);
+    testInstance = new AddOwnerController(
+      validation,
+      addOwner,
+      loadOwner,
+      updateUser,
+      (work) => work()
+    );
   });
   it("should extends class Controller", async () => {
     expect(testInstance).toBeInstanceOf(Controller);

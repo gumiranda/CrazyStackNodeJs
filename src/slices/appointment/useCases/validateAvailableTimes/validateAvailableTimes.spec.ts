@@ -1,4 +1,8 @@
-import { fakeAvailableTimesEntity as fakeAvailableTimesModelRepository, fakeAvailableTimesModel2, fakeAvailableTimesModel } from "@/slices/appointment/entities/AppointmentEntity.spec";
+import {
+  fakeAvailableTimesEntity as fakeAvailableTimesModelRepository,
+  fakeAvailableTimesModel2,
+  fakeAvailableTimesModel,
+} from "@/slices/appointment/entities/AppointmentEntity.spec";
 
 import {
   LoadAvailableTimes,

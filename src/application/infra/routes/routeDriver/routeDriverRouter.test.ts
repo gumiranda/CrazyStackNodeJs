@@ -25,11 +25,6 @@ const makeAccessToken = async (role: string, password: string): Promise<any> => 
   const _id = result?.insertedId;
   return { _id, token: sign({ _id }, env.jwtSecret) };
 };
-const mapRouteBody = {
-  name: "test",
-  source_id: "ChIJN1t_tDeuEmsRUsoyG83frY4",
-  destination_id: "ChIJP3Sa8ziYEmsRUKgyFmh9AQM",
-};
 describe("Route api/routeDriver", () => {
   let fastify: any;
   beforeAll(async () => {

@@ -1,5 +1,4 @@
 import { fakeTrendEntity } from "@/slices/social-network/trend/entities/TrendEntity.spec";
-import { TrendEntity } from "@/slices/social-network/trend/entities";
 import { DeleteTrendRepository } from "@/slices/social-network/trend/repositories/contracts";
 import MockDate from "mockdate";
 

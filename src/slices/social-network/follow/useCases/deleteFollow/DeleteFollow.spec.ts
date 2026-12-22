@@ -1,5 +1,4 @@
 import { fakeFollowEntity } from "@/slices/social-network/follow/entities/FollowEntity.spec";
-import { FollowEntity } from "@/slices/social-network/follow/entities";
 import { DeleteFollowRepository } from "@/slices/social-network/follow/repositories/contracts";
 import MockDate from "mockdate";
 

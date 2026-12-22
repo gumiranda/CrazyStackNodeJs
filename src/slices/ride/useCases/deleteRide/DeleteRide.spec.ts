@@ -1,5 +1,4 @@
 import { fakeRideEntity } from "@/slices/ride/entities/RideEntity.spec";
-import { RideEntity } from "@/slices/ride/entities";
 import { DeleteRideRepository } from "@/slices/ride/repositories/contracts";
 import MockDate from "mockdate";
 

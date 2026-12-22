@@ -48,7 +48,10 @@ describe("Load{{pascalCase name}}Controller", () => {
         createdById: fakeUserEntity?._id,
       })
     );
-    expect(load{{pascalCase name}}).toHaveBeenCalledWith({ fields: fakeQuery, options: {} });
+    expect(load{{pascalCase name}}).toHaveBeenCalledWith({
+      fields: { ...fakeQuery, createdById: fakeUserEntity?._id },
+      options: {},
+    });
     expect(load{{pascalCase name}}).toHaveBeenCalledTimes(1);
   });
   test("should throws if load{{pascalCase name}} throw", async () => {

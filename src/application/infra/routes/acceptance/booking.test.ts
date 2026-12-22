@@ -7,6 +7,7 @@ import {
   find,
   findById,
   makeClient,
+  makePerson,
   makeSalon,
   requestBody,
   Salon,
@@ -54,11 +55,11 @@ describe("Bookings", () => {
   const statusOf = async (id: string) => (await findById("request", id)).status;
 
   test("two clients confirmed at the same time should not share a slot", async () => {
-    const people = await Promise.all([1, 2, 3, 4].map(() => makeClient(salon)));
+    const people = await Promise.all(Array.from({ length: 8 }, () => makeClient(salon)));
     const ids: string[] = [];
     for (const person of people) ids.push(await ask(person, "12:00", "13:00"));
     const statuses = await Promise.all(ids.map((id) => confirm(id)));
-    expect(statuses.sort()).toEqual([CONFIRMED, UNAVAILABLE, UNAVAILABLE, UNAVAILABLE]);
+    expect(statuses.sort()).toEqual([CONFIRMED, ...Array(7).fill(UNAVAILABLE)]);
     expect(await active()).toHaveLength(1);
   });
   test.each([
@@ -233,6 +234,33 @@ describe("Bookings", () => {
     );
   });
 
+  test("a failure while opening a business should let the owner try again", async () => {
+    const person = await makePerson("owner");
+    const days = await findById("owner", salon.ownerId);
+    const open = () =>
+      api(person, "POST", "/owner/add", {
+        name: "Novo",
+        description: "Novo",
+        haveDelivery: false,
+        minimumTimeForReSchedule: 30,
+        days1: { ...days.days1, sunday1: false },
+        hourStart1: "8:00",
+        hourEnd1: "20:00",
+      });
+    const businesses = () => find("owner", { createdById: person._id });
+    const restore = failOnce("update", "users");
+    expect((await open()).status).toBe(500);
+    restore();
+    expect(await businesses()).toHaveLength(0);
+
+    // Twice at the same time: still one business
+    const answers = await Promise.all([open(), open()]);
+    expect(answers.map(({ status }) => status).sort()).toEqual([200, 400]);
+    const [business, ...others] = await businesses();
+    expect(others).toHaveLength(0);
+    const { ownerId } = await findById("users", person._id);
+    expect(String(ownerId)).toBe(String(business._id));
+  });
   test("a professional that saves their profile should not change the owner", async () => {
     const { owner, professional, service } = salon;
     const before = await findById("users", owner._id);

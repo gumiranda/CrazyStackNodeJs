@@ -1,5 +1,4 @@
 import { fakeMapRouteEntity } from "@/slices/mapRoute/entities/MapRouteEntity.spec";
-import { MapRouteEntity } from "@/slices/mapRoute/entities";
 import { DeleteMapRouteRepository } from "@/slices/mapRoute/repositories/contracts";
 import MockDate from "mockdate";
 
