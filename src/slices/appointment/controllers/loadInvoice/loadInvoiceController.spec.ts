@@ -48,7 +48,10 @@ describe("LoadInvoiceController", () => {
         createdById: fakeUserEntity?._id,
       })
     );
-    expect(loadInvoice).toHaveBeenCalledWith({ fields: fakeQuery, options: {} });
+    expect(loadInvoice).toHaveBeenCalledWith({
+      fields: { ...fakeQuery, createdById: fakeUserEntity?._id },
+      options: {},
+    });
     expect(loadInvoice).toHaveBeenCalledTimes(1);
   });
   test("should throws if loadInvoice throw", async () => {

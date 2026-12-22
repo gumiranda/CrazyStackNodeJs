@@ -48,7 +48,7 @@ describe("LoadRecurrenceByPageController", () => {
     });
     expect(result).toEqual(ok(fakeRecurrencePaginated));
     expect(loadRecurrenceByPage).toHaveBeenCalledWith({
-      fields: fakeQueryParams,
+      fields: { ...fakeQueryParams, createdById: fakeUserEntity?._id },
       options: { sort: { [fakeRestQuery?.sortBy]: 1 }, page: fakeRestQuery?.page },
     });
     expect(loadRecurrenceByPage).toHaveBeenCalledTimes(1);
@@ -60,7 +60,7 @@ describe("LoadRecurrenceByPageController", () => {
     });
     expect(result).toEqual(ok(fakeRecurrencePaginated));
     expect(loadRecurrenceByPage).toHaveBeenCalledWith({
-      fields: fakeQueryParams,
+      fields: { ...fakeQueryParams, createdById: fakeUserEntity?._id },
       options: { sort: { [fakeRestQuery?.sortBy]: -1 }, page: fakeRestQuery?.page },
     });
     expect(loadRecurrenceByPage).toHaveBeenCalledTimes(1);

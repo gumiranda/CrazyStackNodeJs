@@ -48,7 +48,10 @@ describe("LoadPhotoController", () => {
         createdById: fakeUserEntity?._id,
       })
     );
-    expect(loadPhoto).toHaveBeenCalledWith({ fields: fakeQuery, options: {} });
+    expect(loadPhoto).toHaveBeenCalledWith({
+      fields: { ...fakeQuery, createdById: fakeUserEntity?._id },
+      options: {},
+    });
     expect(loadPhoto).toHaveBeenCalledTimes(1);
   });
   test("should throws if loadPhoto throw", async () => {

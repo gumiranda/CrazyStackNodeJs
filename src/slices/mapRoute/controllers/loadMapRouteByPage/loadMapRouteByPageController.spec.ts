@@ -48,7 +48,7 @@ describe("LoadMapRouteByPageController", () => {
     });
     expect(result).toEqual(ok(fakeMapRoutePaginated));
     expect(loadMapRouteByPage).toHaveBeenCalledWith({
-      fields: fakeQueryParams,
+      fields: { ...fakeQueryParams, createdById: fakeUserEntity?._id },
       options: { sort: { [fakeRestQuery?.sortBy]: 1 }, page: fakeRestQuery?.page },
     });
     expect(loadMapRouteByPage).toHaveBeenCalledTimes(1);
@@ -60,7 +60,7 @@ describe("LoadMapRouteByPageController", () => {
     });
     expect(result).toEqual(ok(fakeMapRoutePaginated));
     expect(loadMapRouteByPage).toHaveBeenCalledWith({
-      fields: fakeQueryParams,
+      fields: { ...fakeQueryParams, createdById: fakeUserEntity?._id },
       options: { sort: { [fakeRestQuery?.sortBy]: -1 }, page: fakeRestQuery?.page },
     });
     expect(loadMapRouteByPage).toHaveBeenCalledTimes(1);

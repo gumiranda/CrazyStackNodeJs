@@ -48,7 +48,10 @@ describe("LoadRideController", () => {
         createdById: fakeUserEntity?._id,
       })
     );
-    expect(loadRide).toHaveBeenCalledWith({ fields: fakeQuery, options: {} });
+    expect(loadRide).toHaveBeenCalledWith({
+      fields: { ...fakeQuery, createdById: fakeUserEntity?._id },
+      options: {},
+    });
     expect(loadRide).toHaveBeenCalledTimes(1);
   });
   test("should throws if loadRide throw", async () => {

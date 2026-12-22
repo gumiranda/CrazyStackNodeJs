@@ -48,7 +48,7 @@ describe("LoadRouteDriverByPageController", () => {
     });
     expect(result).toEqual(ok(fakeRouteDriverPaginated));
     expect(loadRouteDriverByPage).toHaveBeenCalledWith({
-      fields: fakeQueryParams,
+      fields: { ...fakeQueryParams, createdById: fakeUserEntity?._id },
       options: { sort: { [fakeRestQuery?.sortBy]: 1 }, page: fakeRestQuery?.page },
     });
     expect(loadRouteDriverByPage).toHaveBeenCalledTimes(1);
@@ -60,7 +60,7 @@ describe("LoadRouteDriverByPageController", () => {
     });
     expect(result).toEqual(ok(fakeRouteDriverPaginated));
     expect(loadRouteDriverByPage).toHaveBeenCalledWith({
-      fields: fakeQueryParams,
+      fields: { ...fakeQueryParams, createdById: fakeUserEntity?._id },
       options: { sort: { [fakeRestQuery?.sortBy]: -1 }, page: fakeRestQuery?.page },
     });
     expect(loadRouteDriverByPage).toHaveBeenCalledTimes(1);

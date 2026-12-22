@@ -17,7 +17,7 @@ import {
   subHours,
   trataTimezone,
 } from "@/application/helpers/dateFns";
-import { env } from "@/application/infra";
+import { env } from "@/application/infra/config/env";
 import { OwnerAppointmentInfo } from "@/slices/appointment/entities";
 
 export type QueryDate = {

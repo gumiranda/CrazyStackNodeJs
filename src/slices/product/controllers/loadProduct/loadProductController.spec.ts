@@ -48,7 +48,10 @@ describe("LoadProductController", () => {
         createdById: fakeUserEntity?._id,
       })
     );
-    expect(loadProduct).toHaveBeenCalledWith({ fields: fakeQuery, options: {} });
+    expect(loadProduct).toHaveBeenCalledWith({
+      fields: { ...fakeQuery, createdById: fakeUserEntity?._id },
+      options: {},
+    });
     expect(loadProduct).toHaveBeenCalledTimes(1);
   });
   test("should throws if loadProduct throw", async () => {

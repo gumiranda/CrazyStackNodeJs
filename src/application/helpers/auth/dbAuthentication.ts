@@ -1,5 +1,5 @@
 import { Authentication } from "@/application/helpers/contracts";
-import { HashComparer, TokenGenerator } from "@/application/infra";
+import { HashComparer, TokenGenerator } from "@/application/infra/crypto/protocols";
 import { LoadUserRepository } from "@/slices/user/repositories";
 
 export class DbAuthentication implements Authentication {

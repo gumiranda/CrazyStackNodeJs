@@ -48,7 +48,7 @@ describe("LoadFidelityByPageController", () => {
     });
     expect(result).toEqual(ok(fakeFidelityPaginated));
     expect(loadFidelityByPage).toHaveBeenCalledWith({
-      fields: fakeQueryParams,
+      fields: { ...fakeQueryParams, createdById: fakeUserEntity?._id },
       options: { sort: { [fakeRestQuery?.sortBy]: 1 }, page: fakeRestQuery?.page },
     });
     expect(loadFidelityByPage).toHaveBeenCalledTimes(1);
@@ -60,7 +60,7 @@ describe("LoadFidelityByPageController", () => {
     });
     expect(result).toEqual(ok(fakeFidelityPaginated));
     expect(loadFidelityByPage).toHaveBeenCalledWith({
-      fields: fakeQueryParams,
+      fields: { ...fakeQueryParams, createdById: fakeUserEntity?._id },
       options: { sort: { [fakeRestQuery?.sortBy]: -1 }, page: fakeRestQuery?.page },
     });
     expect(loadFidelityByPage).toHaveBeenCalledTimes(1);

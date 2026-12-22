@@ -48,7 +48,10 @@ describe("LoadMapRouteController", () => {
         createdById: fakeUserEntity?._id,
       })
     );
-    expect(loadMapRoute).toHaveBeenCalledWith({ fields: fakeQuery, options: {} });
+    expect(loadMapRoute).toHaveBeenCalledWith({
+      fields: { ...fakeQuery, createdById: fakeUserEntity?._id },
+      options: {},
+    });
     expect(loadMapRoute).toHaveBeenCalledTimes(1);
   });
   test("should throws if loadMapRoute throw", async () => {

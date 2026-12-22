@@ -60,7 +60,8 @@ export class MongoRepository extends Repository {
     return null;
   }
   async updateOne(query: any, data: any): Promise<any> {
-    return this.update(query, data);
+    const changes = mapAnyToMongoObject(data);
+    return changes ? this.findAndChange(query, { $set: changes }) : this.getOne(query);
   }
   async upsertAndPush(query: any, data: any, pushData: any): Promise<any> {
     const collection = await this.getCollection();
@@ -99,8 +100,7 @@ export class MongoRepository extends Repository {
     });
   }
   async update(query: any, data: any): Promise<any> {
-    const changes = mapAnyToMongoObject(data);
-    return changes ? this.findAndChange(query, { $set: changes }) : this.getOne(query);
+    return this.updateOne(query, data);
   }
   async incrementOne(query: any, data: any): Promise<any> {
     return this.findAndChange(query, { $inc: mapAnyToMongoObject(data) });

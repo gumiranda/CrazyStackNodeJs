@@ -48,7 +48,10 @@ describe("LoadRecurrenceController", () => {
         createdById: fakeUserEntity?._id,
       })
     );
-    expect(loadRecurrence).toHaveBeenCalledWith({ fields: fakeQuery, options: {} });
+    expect(loadRecurrence).toHaveBeenCalledWith({
+      fields: { ...fakeQuery, createdById: fakeUserEntity?._id },
+      options: {},
+    });
     expect(loadRecurrence).toHaveBeenCalledTimes(1);
   });
   test("should throws if loadRecurrence throw", async () => {

@@ -48,7 +48,10 @@ describe("LoadRouteDriverController", () => {
         createdById: fakeUserEntity?._id,
       })
     );
-    expect(loadRouteDriver).toHaveBeenCalledWith({ fields: fakeQuery, options: {} });
+    expect(loadRouteDriver).toHaveBeenCalledWith({
+      fields: { ...fakeQuery, createdById: fakeUserEntity?._id },
+      options: {},
+    });
     expect(loadRouteDriver).toHaveBeenCalledTimes(1);
   });
   test("should throws if loadRouteDriver throw", async () => {

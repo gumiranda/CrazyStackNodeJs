@@ -48,7 +48,7 @@ describe("LoadProductByPageController", () => {
     });
     expect(result).toEqual(ok(fakeProductPaginated));
     expect(loadProductByPage).toHaveBeenCalledWith({
-      fields: fakeQueryParams,
+      fields: { ...fakeQueryParams, createdById: fakeUserEntity?._id },
       options: { sort: { [fakeRestQuery?.sortBy]: 1 }, page: fakeRestQuery?.page },
     });
     expect(loadProductByPage).toHaveBeenCalledTimes(1);
@@ -60,7 +60,7 @@ describe("LoadProductByPageController", () => {
     });
     expect(result).toEqual(ok(fakeProductPaginated));
     expect(loadProductByPage).toHaveBeenCalledWith({
-      fields: fakeQueryParams,
+      fields: { ...fakeQueryParams, createdById: fakeUserEntity?._id },
       options: { sort: { [fakeRestQuery?.sortBy]: -1 }, page: fakeRestQuery?.page },
     });
     expect(loadProductByPage).toHaveBeenCalledTimes(1);

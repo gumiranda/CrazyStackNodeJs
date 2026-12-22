@@ -51,7 +51,7 @@ describe("LoadSubscriptionByPageController", () => {
     });
     expect(result).toEqual(ok(fakeSubscriptionPaginated));
     expect(loadSubscriptionByPage).toHaveBeenCalledWith({
-      fields: fakeQueryParams,
+      fields: { ...fakeQueryParams, createdById: fakeUserEntity?._id },
       options: { sort: { [fakeRestQuery?.sortBy]: 1 }, page: fakeRestQuery?.page },
     });
     expect(loadSubscriptionByPage).toHaveBeenCalledTimes(1);
@@ -63,7 +63,7 @@ describe("LoadSubscriptionByPageController", () => {
     });
     expect(result).toEqual(ok(fakeSubscriptionPaginated));
     expect(loadSubscriptionByPage).toHaveBeenCalledWith({
-      fields: fakeQueryParams,
+      fields: { ...fakeQueryParams, createdById: fakeUserEntity?._id },
       options: { sort: { [fakeRestQuery?.sortBy]: -1 }, page: fakeRestQuery?.page },
     });
     expect(loadSubscriptionByPage).toHaveBeenCalledTimes(1);

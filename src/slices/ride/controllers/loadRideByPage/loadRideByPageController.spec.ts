@@ -45,7 +45,7 @@ describe("LoadRideByPageController", () => {
     });
     expect(result).toEqual(ok(fakeRidePaginated));
     expect(loadRideByPage).toHaveBeenCalledWith({
-      fields: fakeQueryParams,
+      fields: { ...fakeQueryParams, createdById: fakeUserEntity?._id },
       options: { sort: { [fakeRestQuery?.sortBy]: 1 }, page: fakeRestQuery?.page },
     });
     expect(loadRideByPage).toHaveBeenCalledTimes(1);
@@ -57,7 +57,7 @@ describe("LoadRideByPageController", () => {
     });
     expect(result).toEqual(ok(fakeRidePaginated));
     expect(loadRideByPage).toHaveBeenCalledWith({
-      fields: fakeQueryParams,
+      fields: { ...fakeQueryParams, createdById: fakeUserEntity?._id },
       options: { sort: { [fakeRestQuery?.sortBy]: -1 }, page: fakeRestQuery?.page },
     });
     expect(loadRideByPage).toHaveBeenCalledTimes(1);

@@ -48,7 +48,10 @@ describe("LoadChargeController", () => {
         createdById: fakeUserEntity?._id,
       })
     );
-    expect(loadCharge).toHaveBeenCalledWith({ fields: fakeQuery, options: {} });
+    expect(loadCharge).toHaveBeenCalledWith({
+      fields: { ...fakeQuery, createdById: fakeUserEntity?._id },
+      options: {},
+    });
     expect(loadCharge).toHaveBeenCalledTimes(1);
   });
   test("should throws if loadCharge throw", async () => {

@@ -48,7 +48,10 @@ describe("LoadFidelityController", () => {
         createdById: fakeUserEntity?._id,
       })
     );
-    expect(loadFidelity).toHaveBeenCalledWith({ fields: fakeQuery, options: {} });
+    expect(loadFidelity).toHaveBeenCalledWith({
+      fields: { ...fakeQuery, createdById: fakeUserEntity?._id },
+      options: {},
+    });
     expect(loadFidelity).toHaveBeenCalledTimes(1);
   });
   test("should throws if loadFidelity throw", async () => {
