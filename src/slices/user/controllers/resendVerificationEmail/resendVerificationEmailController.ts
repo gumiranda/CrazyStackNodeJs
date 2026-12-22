@@ -8,15 +8,15 @@ import {
   ok,
 } from "@/application/helpers";
 import { Controller } from "@/application/infra/contracts";
-import { type UpdateUser } from "@/slices/user/useCases";
+import { type LoadUser } from "@/slices/user/useCases";
 import { InvalidParamError } from "@/application/errors";
-import { generateToken } from "@/application/helpers/utils/generateToken";
-import { sendMessage } from "@/application/infra/messaging";
+import type { PublishMessage } from "@/application/infra/messaging";
 
 export class ResendVerificationEmailController extends Controller {
   constructor(
     private readonly validation: Validation,
-    private readonly updateUser: UpdateUser
+    private readonly loadUser: LoadUser,
+    private readonly publishMessage: PublishMessage
   ) {
     super();
   }
@@ -26,26 +26,16 @@ export class ResendVerificationEmailController extends Controller {
       return badRequest(errors);
     }
     const { email } = httpRequest?.body;
-    const token = generateToken();
-
-    const userUpdated = await this.updateUser(
-      {
-        fields: { email },
-      },
-      { token }
-    );
-    if (!userUpdated) {
+    const user = await this.loadUser({
+      fields: { email },
+      options: { projection: { password: 0 } },
+    });
+    if (!user) {
       return forbidden(new InvalidParamError("email"));
     }
-    const msg = {
-      userCreated: {
-        email,
-      },
-    };
-    const message = JSON.stringify(msg);
-    await sendMessage({
+    await this.publishMessage({
       topic: "resendEmailVerification",
-      message,
+      message: JSON.stringify({ userCreated: { email } }),
     });
     return ok({ message: "Email sent successfully" });
   }

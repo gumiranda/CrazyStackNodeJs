@@ -8,8 +8,8 @@ jest.mock("jsonwebtoken", () => ({
   async sign(): Promise<string> {
     return new Promise((resolve) => resolve("any_token"));
   },
-  async verify(): Promise<string> {
-    return new Promise((resolve) => resolve("any_value"));
+  async verify(): Promise<any> {
+    return { _id: "123", role: "admin" };
   },
 }));
 export const mockFakeRequestHeader = (): any => ({
@@ -35,6 +35,36 @@ describe("auth middleware", () => {
     expect(httpResponse).toEqual(
       ok({ userId: "123", userLogged: fakeUserEntity, daysToNextPayment: 29 })
     );
+  });
+  test("should trust the role of the stored user, not the one of the token", async () => {
+    // The token says admin, the database says client
+    testInstance = new AuthMiddleware(loadUser, ["admin"]);
+    const httpResponse = await testInstance.handle(mockFakeRequestHeader());
+    expect(httpResponse).toEqual(forbidden(new AccessDeniedError()));
+    expect(loadUser).toHaveBeenCalledWith({
+      fields: { _id: "123" },
+      options: { projection: { password: 0 } },
+    });
+  });
+  test("should return 403 if the user of the token does not exist anymore", async () => {
+    loadUser.mockResolvedValueOnce(null);
+    const httpResponse = await testInstance.handle(mockFakeRequestHeader());
+    expect(httpResponse).toEqual(forbidden(new AccessDeniedError()));
+  });
+  test("should block an overdue owner, except where they can pay", async () => {
+    const overdue = {
+      ...fakeUserEntity,
+      role: "owner",
+      payDay: new Date(Date.now() - 31 * 24 * 60 * 60 * 1000).toISOString(),
+    };
+    loadUser.mockResolvedValueOnce(overdue).mockResolvedValueOnce(overdue);
+    const blocked = await new AuthMiddleware(loadUser, ["owner"]).handle(
+      mockFakeRequestHeader()
+    );
+    const paying = await new AuthMiddleware(loadUser, ["owner"], true).handle(
+      mockFakeRequestHeader()
+    );
+    expect([blocked.statusCode, paying.statusCode]).toEqual([403, 200]);
   });
   test("should return 401 IF returns null in verify token", async () => {
     jest.spyOn(testInstance, "verifyToken" as never).mockResolvedValueOnce(null as never);

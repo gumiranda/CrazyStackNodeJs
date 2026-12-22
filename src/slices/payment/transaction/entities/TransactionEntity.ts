@@ -7,6 +7,8 @@ export type TransactionData = {
   active?: boolean;
   createdAt?: Date;
   updatedAt?: Date;
+  /** Event and charge: identifies what was already processed. */
+  reference?: string;
 } & PostData;
 export type PostData = {
   event: string;
@@ -56,6 +58,7 @@ export class TransactionEntity {
   pix: any; // substitua 'any' pelo tipo correto
   company: any; // substitua 'any' pelo tipo correto
   account: any; // substitua 'any' pelo tipo correto
+  reference?: string;
   constructor(data: TransactionData) {
     this.createdById = data.createdById;
     this.name = data.name;
@@ -67,5 +70,6 @@ export class TransactionEntity {
     this.pix = data.pix;
     this.company = data.company;
     this.account = data.account;
+    this.reference = data.reference;
   }
 }

@@ -17,21 +17,31 @@ import {
   loadDirectionsGetSchema,
   loadPlacesGetSchema,
 } from "./mapRouteSchema";
-import { onSendRedis, preHandlerRedis } from "../../redis";
-import { env } from "../../config";
+import {
+  disconnectRedis,
+  invalidateRedis,
+  onSendRedis,
+  preHandlerRedis,
+} from "../../redis";
 
 async function mapRoute(fastify: any) {
   fastify.addHook("preHandler", authLogged());
-  if (env.environment === "production") {
-    fastify.addHook(
-      "preHandler",
-      preHandlerRedis("mapRoute", ["load", "loadByPage", "directions", "places"])
-    );
-    fastify.addHook(
-      "onSend",
-      onSendRedis("mapRoute", 60 * 60, ["load", "loadByPage", "directions", "places"])
-    );
-  }
+  fastify.addHook(
+    "preHandler",
+    preHandlerRedis([
+      {
+        domain: "mapRoute",
+        endpoints: ["load", "loadByPage"],
+        seconds: 60,
+        records: true,
+      },
+      // Answers of Google Maps: the same for everyone
+      { domain: "mapRoute", endpoints: ["directions", "places"], seconds: 60 * 60 },
+    ])
+  );
+  fastify.addHook("onSend", onSendRedis);
+  fastify.addHook("onSend", invalidateRedis("mapRoute"));
+  fastify.addHook("onClose", async () => disconnectRedis());
   fastify.post("/mapRoute/add", addMapRoutePostSchema, addMapRouteAdapter());
   fastify.get("/mapRoute/load", loadMapRouteGetSchema, loadMapRouteAdapter());
   fastify.get("/mapRoute/directions", loadDirectionsGetSchema, loadDirectionsAdapter());

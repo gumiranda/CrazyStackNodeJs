@@ -3,6 +3,7 @@ import { makeValidationComposite } from "@/application/factories";
 import { Controller } from "@/application/infra/contracts";
 import { makeUpdateRouteDriverFactory } from "@/slices/routeDriver/useCases";
 import { UpdateRouteDriverController } from "@/slices/routeDriver/controllers";
+import { makePublishMessage } from "@/application/infra/messaging";
 import { makeLoadMapRouteFactory } from "@/slices/mapRoute/useCases";
 
 export const makeUpdateRouteDriverController = (): Controller => {
@@ -14,7 +15,8 @@ export const makeUpdateRouteDriverController = (): Controller => {
       makeValidationComposite(requiredFieldsQuery),
       makeValidationComposite(requiredFieldsBody),
       makeUpdateRouteDriverFactory(),
-      makeLoadMapRouteFactory()
+      makeLoadMapRouteFactory(),
+      makePublishMessage()
     )
   );
 };

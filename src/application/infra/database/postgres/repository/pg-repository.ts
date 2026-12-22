@@ -110,9 +110,7 @@ export class PostgresRepository extends Repository {
         const name = key.replace(/isPast|isFuture/, "");
         const comparison = key.includes("isPast") ? "<=" : ">=";
         const limit = param(subHours(new Date(), 4));
-        conditions.push(
-          `${this.searchableColumn(columns, name)} ${comparison} ${limit}`
-        );
+        conditions.push(`${this.searchableColumn(columns, name)} ${comparison} ${limit}`);
       } else if (key.includes("textregex")) {
         const name = key.replace("textregex", "");
         if (!TEXT_SEARCH_FIELDS.includes(name)) {
@@ -155,9 +153,7 @@ export class PostgresRepository extends Repository {
           const items = Array.isArray(value) ? value : String(value).split(",");
           conditions.push(`${name} && ${param(items)}`);
         } else {
-          conditions.push(
-            `${name} = ${param(this.toColumnValue(columns, key, value))}`
-          );
+          conditions.push(`${name} = ${param(this.toColumnValue(columns, key, value))}`);
         }
       }
     }
@@ -369,8 +365,7 @@ export class PostgresRepository extends Repository {
               selectClause += `, ${relatedFields
                 .filter((field) => field !== "_id")
                 .map(
-                  (field) =>
-                    `("${relatedAlias}"."${field}") AS "${relatedTable}${field}"`
+                  (field) => `("${relatedAlias}"."${field}") AS "${relatedTable}${field}"`
                 )
                 .join(", ")}`;
             } else {
@@ -398,7 +393,7 @@ export class PostgresRepository extends Repository {
       const queryText = `SELECT ${selectClause} FROM "${this.tableName}" ${joinClause} ${whereClause}`;
       const result = await client.query(queryText, values);
 
-      return returnOneRegister ? result?.rows?.[0] ?? null : result?.rows;
+      return returnOneRegister ? (result?.rows?.[0] ?? null) : result?.rows;
     });
   }
   async getAll(query: any = {}): Promise<any> {
@@ -463,6 +458,39 @@ export class PostgresRepository extends Repository {
       const queryText = `SELECT COUNT(*) FROM "${this.tableName}" ${whereClause}`;
       const result = await client.query(queryText, values);
       return Number(result.rows[0].count);
+    });
+  }
+  /** The closest rows to a point first, with `distance` in meters. Needs PostGIS. */
+  async getNearest(
+    { lng, lat }: { lng: number; lat: number },
+    fields: any,
+    page = 1,
+    limit = 10,
+    projection: any = {}
+  ): Promise<{ rows: any[]; total: number }> {
+    return this.withClient(async (client) => {
+      const columns = await this.buildSelectClause({ ...projection, distance: 0 }, client);
+      const { whereClause, values } = await this.buildWhereClause(fields, client);
+      const coordinate = (index: number) =>
+        `"${this.tableName}"."coord"->'coordinates'->${index}`;
+      const located = [0, 1]
+        .map((index) => `jsonb_typeof(${coordinate(index)}) = 'number'`)
+        .join(" AND ");
+      const from = `FROM "${this.tableName}" ${
+        whereClause ? `${whereClause} AND` : "WHERE"
+      } ${located}`;
+      const point = [`$${values.length + 1}::float`, `$${values.length + 2}::float`];
+      const distance = `ST_DistanceSphere(
+        ST_MakePoint((${coordinate(0)})::float, (${coordinate(1)})::float),
+        ST_MakePoint(${point.join(", ")})
+      )`;
+      const nearest = await client.query(
+        `SELECT ${columns}, ${distance} AS "distance" ${from}
+         ORDER BY ${distance} LIMIT $${values.length + 3} OFFSET $${values.length + 4}`,
+        [...values, lng, lat, limit, Math.max(0, (page - 1) * limit)]
+      );
+      const counted = await client.query(`SELECT COUNT(*) ${from}`, values);
+      return { rows: nearest.rows, total: Number(counted.rows[0].count) };
     });
   }
   /** `query.text` must come from SQLQueryBuilder with fixed SQL; input goes in `values`. */

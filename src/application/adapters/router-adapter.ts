@@ -20,6 +20,7 @@ export const adaptRoute = (controller: Controller) => {
       daysToNextPayment,
     };
     const { statusCode, data } = await controller.handle(httpRequest);
-    reply.code(statusCode).send(data);
+    // Returned so that Fastify waits for the onSend hooks instead of answering twice
+    return reply.code(statusCode).send(data);
   };
 };

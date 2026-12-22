@@ -1,3 +1,4 @@
+/** A stored event, as the lists of transactions answer it. Woovi may omit any field. */
 export const webHookBody = {
   type: "object",
   properties: {
@@ -23,10 +24,8 @@ export const webHookBody = {
                 taxID: { type: "string" },
                 type: { type: "string" },
               },
-              required: ["taxID", "type"],
             },
           },
-          required: ["name", "email", "phone", "correlationID", "taxID"],
         },
         value: { type: "number" },
         comment: { type: "string" },
@@ -46,7 +45,6 @@ export const webHookBody = {
         payer: {
           type: "object",
           properties: {},
-          required: [],
         },
         brCode: { type: "string" },
         expiresIn: { type: "number" },
@@ -55,37 +53,47 @@ export const webHookBody = {
         qrCodeImage: { type: "string" },
         globalID: { type: "string" },
       },
-      required: ["customer"],
     },
     pix: {
       type: "object",
       properties: {},
-      required: [],
     },
     company: {
       type: "object",
       properties: {},
-      required: [],
     },
     account: {
       type: "object",
       properties: {},
-      required: [],
     },
   },
-  required: [],
 };
-const headersJsonSchema = {
+/** What the webhook needs. The rest of the event is stored as Woovi sends it. */
+const receivedEvent = {
   type: "object",
+  required: ["event"],
   properties: {
-    "x-openpix-authorization": { type: "string" },
-    "x-openpix-signature": { type: "string" },
-    "x-webhook-signature": { type: "string" },
+    event: { type: "string" },
+    charge: {
+      type: "object",
+      properties: {
+        correlationID: { type: "string" },
+        status: { type: "string" },
+        value: { type: "number" },
+        customer: {
+          type: "object",
+          nullable: true,
+          properties: { correlationID: { type: "string" } },
+        },
+      },
+    },
   },
-  required: ["x-openpix-authorization", "x-openpix-signature", "x-webhook-signature"],
 };
 export const wooviWebhook = {
-  body: webHookBody,
-  headers: headersJsonSchema,
-  security: [{ bearerAuth: [] }],
+  schema: {
+    body: receivedEvent,
+    response: {
+      200: { type: "object", properties: { processed: { type: "boolean" } } },
+    },
+  },
 };

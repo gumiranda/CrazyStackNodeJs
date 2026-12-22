@@ -2,13 +2,20 @@ import { InvalidParamError } from "@/application/errors";
 import { Validation } from "@/application/helpers/contracts";
 import { env } from "@/application/infra/config/env";
 
+const EMAIL_FORMAT = /^\w+([-+.']\w+)*@\w+([-.]\w+)*\.\w+([-.]\w+)*$/;
+const MAX_EMAIL_LENGTH = 254;
+
 export class EmailValidation implements Validation {
   constructor(private readonly fieldName: string) {
     this.fieldName = fieldName;
   }
   validate(input: any): Error[] {
-    const regexEmail = new RegExp(/^\w+([-+,']\w+)*@\w+([-,]\w+)*\.\w+([-.]\w+)*$/);
-    if (!regexEmail.test(input[this.fieldName])) {
+    const email = input[this.fieldName];
+    if (
+      typeof email !== "string" ||
+      email.length > MAX_EMAIL_LENGTH ||
+      !EMAIL_FORMAT.test(email)
+    ) {
       return [new InvalidParamError(this.fieldName)];
     }
     return [];

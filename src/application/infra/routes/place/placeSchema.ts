@@ -1,3 +1,4 @@
+import { coordSchema } from "@/application/types/coord";
 import { idSchema } from "@/application/types/id";
 import { listFilters, listQuerySchema } from "../listQuerySchema";
 
@@ -9,13 +10,7 @@ const bodyAddPlaceJsonSchema = {
     categoryPlaceId: { type: "string" },
     ownerId: { type: "string" },
     description: { type: "string" },
-    coord: {
-      type: "object",
-      properties: {
-        type: { type: "string", enum: ["Point"] },
-        coordinates: { type: "array", items: { type: "number" } },
-      },
-    },
+    coord: coordSchema,
     address: { type: "string" },
     phone: { type: "string" },
     cover: { type: "string" },
@@ -161,13 +156,7 @@ const updatePlaceBody = {
     categoryPlaceId: { type: "string" },
     ownerId: { type: "string" },
     description: { type: "string" },
-    coord: {
-      type: "object",
-      properties: {
-        type: { type: "string", enum: ["Point"] },
-        coordinates: { type: "array", items: { type: "number" } },
-      },
-    },
+    coord: coordSchema,
     address: { type: "string" },
     phone: { type: "string" },
     cover: { type: "string" },

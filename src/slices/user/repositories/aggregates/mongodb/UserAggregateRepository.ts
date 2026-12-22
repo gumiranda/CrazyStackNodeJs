@@ -14,13 +14,10 @@ export class UserAggregateRepository implements LoadUserByPageGeoNearRepository 
     if (!query?.options?.userLoggedId) {
       return null;
     }
-    const { coord = null } =
-      (await this.repository.getOne(
-        { _id: new ObjectId(query?.options?.userLoggedId) },
-        { projection: { password: 0 } }
-      )) || {};
+    // The point is not a filter: no document has these fields
+    const { lat, lng, ...filters } = query?.fields ?? {};
     const queryMongo = mapQueryParamsToQueryMongo({
-      ...((query?.fields ?? {}) as object),
+      ...filters,
       active: true,
       _id: { $ne: new ObjectId(query?.options?.userLoggedId) },
     });
@@ -36,14 +33,14 @@ export class UserAggregateRepository implements LoadUserByPageGeoNearRepository 
       const totalPaginated = (await this.repository.getCount(queryMongo)) ?? 0;
       return { users: resultPaginatedArray, total: totalPaginated };
     }
-    if (!coord?.coordinates) return null;
-    const { coordinates } = coord;
+    if (lng == null || lat == null) return null;
+    const coordinates = [Number(lng), Number(lat)];
     const queryBuilded = new QueryBuilder()
       .geoNear(mountGeoNearQuery({ query: queryMongo, coordinates }))
       .sort({ distance: 1 })
-      .skip(((query?.options?.page ?? 0) - 1) * 10)
+      .skip(Math.max(0, (query?.options?.page ?? 1) - 1) * 10)
       .limit(10)
-      .project({ password: 0 })
+      .project({ password: 0, token: 0 })
       .build();
     const totalQueryBuilded = new QueryBuilder()
       .geoNear(mountGeoNearQuery({ query: queryMongo, coordinates }))

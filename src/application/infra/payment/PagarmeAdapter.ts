@@ -1,121 +1,77 @@
-import axios from "axios";
+import axios, { AxiosInstance } from "axios";
 import { PaymentGateway } from "../contracts";
 import { env } from "../config";
+import { GATEWAY_TIMEOUT, gatewayFailure } from "./gatewayFailure";
 
 export class PagarmePaymentGateway extends PaymentGateway {
   getChargeByCustomer(data: any): Promise<any> {
     return data;
   }
-  private apiKey: string;
+  private readonly api: AxiosInstance;
   constructor(paymentKey: string) {
     super();
-    //this.apiKey = Buffer.from(paymentKey).toString("base64");
-    this.apiKey = paymentKey + "="; //coloca ja convertido no env sem os = no final
+    // A chave ja vem convertida em base64 no env, sem o = no final
+    this.api = axios.create({
+      baseURL: "https://api.pagar.me/core/v5",
+      timeout: GATEWAY_TIMEOUT,
+      headers: { Authorization: `Basic ${paymentKey}=` },
+    });
   }
   async deleteCharge(id: string): Promise<any> {
     try {
-      const response = await axios.delete(`https://api.pagar.me/core/v5/charges/${id}`, {
-        headers: {
-          Authorization: `Basic ${this.apiKey}`,
-        },
-      });
+      const response = await this.api.delete(`/charges/${encodeURIComponent(id)}`);
       return response?.data;
     } catch (e: any) {
-      return e?.response?.data;
+      return gatewayFailure(e);
     }
   }
   async getCharge(id: string): Promise<any> {
     try {
-      const response = await axios.get(`https://api.pagar.me/core/v5/orders/${id}`, {
-        headers: {
-          Authorization: `Basic ${this.apiKey}`,
-          "content-type": "application/json",
-        },
-      });
+      const response = await this.api.get(`/orders/${encodeURIComponent(id)}`);
       return { charge: response?.data };
     } catch (e: any) {
-      return e?.response?.data;
+      return gatewayFailure(e);
     }
   }
   async createCharge(data: any): Promise<any> {
     const { pagarmeOrder } = data;
     try {
-      const { data } = await axios.post(
-        "https://api.pagar.me/core/v5/orders",
-        pagarmeOrder,
-        {
-          headers: {
-            Authorization: `Basic ${this.apiKey}`,
-            "content-type": "application/json",
-          },
-        }
-      );
+      const { data } = await this.api.post("/orders", pagarmeOrder);
       return { charge: data };
     } catch (e: any) {
-      return e?.response?.data;
+      return gatewayFailure(e);
     }
   }
   async createSubscription(body: any): Promise<any> {
     try {
-      const { data } = await axios.post(
-        "https://api.pagar.me/core/v5/subscriptions",
-        body?.pagarmeSubscription,
-        {
-          headers: {
-            Authorization: `Basic ${this.apiKey}`,
-            "content-type": "application/json",
-          },
-        }
-      );
+      const { data } = await this.api.post("/subscriptions", body?.pagarmeSubscription);
       return { subscription: data };
     } catch (e: any) {
-      return e?.response?.data;
+      return gatewayFailure(e);
     }
   }
   async getSubscription(id: string): Promise<any> {
     try {
-      const response = await axios.get(
-        `https://api.pagar.me/core/v5/subscriptions/${id}`,
-        {
-          headers: {
-            Authorization: `Basic ${this.apiKey}`,
-            "content-type": "application/json",
-          },
-        }
-      );
+      const response = await this.api.get(`/subscriptions/${encodeURIComponent(id)}`);
       return { subscription: response?.data };
     } catch (e: any) {
-      return e?.response?.data;
+      return gatewayFailure(e);
     }
   }
   async createCustomer(body: any): Promise<any> {
     try {
-      const { data } = await axios.post(
-        "https://api.pagar.me/core/v5/customers",
-        body?.pagarmeCustomer,
-        {
-          headers: {
-            Authorization: `Basic ${this.apiKey}`,
-            "content-type": "application/json",
-          },
-        }
-      );
+      const { data } = await this.api.post("/customers", body?.pagarmeCustomer);
       return { customer: data };
     } catch (e: any) {
-      return e?.response?.data;
+      return gatewayFailure(e);
     }
   }
   async getCustomer(id: string): Promise<any> {
     try {
-      const response = await axios.get(`https://api.pagar.me/core/v5/customers/${id}`, {
-        headers: {
-          Authorization: `Basic ${this.apiKey}`,
-          "content-type": "application/json",
-        },
-      });
+      const response = await this.api.get(`/customers/${encodeURIComponent(id)}`);
       return { customer: response?.data };
     } catch (e: any) {
-      return e?.response?.data;
+      return gatewayFailure(e);
     }
   }
 }

@@ -1,5 +1,6 @@
 import { PaymentGateway } from "../contracts";
 import { env } from "../config";
+import { GATEWAY_TIMEOUT, gatewayFailure } from "./gatewayFailure";
 import Stripe from "stripe";
 
 export class StripePaymentGateway extends PaymentGateway {
@@ -12,6 +13,7 @@ export class StripePaymentGateway extends PaymentGateway {
     this.stripe = new Stripe(paymentKey, {
       apiVersion: "2025-02-24.acacia",
       typescript: true,
+      timeout: GATEWAY_TIMEOUT,
     });
   }
   async createPrice(amount: number): Promise<any> {
@@ -28,7 +30,7 @@ export class StripePaymentGateway extends PaymentGateway {
       });
       return { price };
     } catch (e: any) {
-      return e?.response?.data;
+      return gatewayFailure(e);
     }
   }
   async createSubscription(data: any): Promise<any> {
@@ -44,7 +46,7 @@ export class StripePaymentGateway extends PaymentGateway {
       });
       return { subscription };
     } catch (e: any) {
-      return e?.response?.data;
+      return gatewayFailure(e);
     }
   }
   async getSubscription(id: string): Promise<any> {
@@ -52,7 +54,7 @@ export class StripePaymentGateway extends PaymentGateway {
       const subscription = await this.stripe.subscriptions.retrieve(id);
       return { subscription };
     } catch (e: any) {
-      return e?.response?.data;
+      return gatewayFailure(e);
     }
   }
 
@@ -63,7 +65,7 @@ export class StripePaymentGateway extends PaymentGateway {
       });
       return { charge, status: "OK" };
     } catch (e: any) {
-      return e?.response?.data;
+      return gatewayFailure(e);
     }
   }
   async getCharge(id: string): Promise<any> {
@@ -71,22 +73,27 @@ export class StripePaymentGateway extends PaymentGateway {
       const charge = await this.stripe.paymentIntents.retrieve(id);
       return { charge };
     } catch (e: any) {
-      return e?.response?.data;
+      return gatewayFailure(e);
     }
   }
   async createCharge(data: any): Promise<any> {
     try {
-      const charge = await this.stripe.paymentIntents.create({
-        amount: Number(data?.value),
-        currency: "brl",
-        metadata: { metadata: JSON.stringify(data) },
-        automatic_payment_methods: {
-          enabled: true,
+      const { value, correlationID, createdById } = data ?? {};
+      const charge = await this.stripe.paymentIntents.create(
+        {
+          amount: Number(value),
+          currency: "brl",
+          metadata: { correlationID },
+          automatic_payment_methods: {
+            enabled: true,
+          },
         },
-      });
+        // The same charge sent again returns the first one instead of a second payment
+        { idempotencyKey: `charge:${createdById}:${correlationID}` }
+      );
       return { charge };
     } catch (e: any) {
-      return e?.response?.data;
+      return gatewayFailure(e);
     }
   }
   async createCustomer(data: any): Promise<any> {
@@ -99,7 +106,7 @@ export class StripePaymentGateway extends PaymentGateway {
       const customer: Stripe.Customer = await this.stripe.customers.create(params);
       return { customer };
     } catch (e: any) {
-      return e?.response?.data;
+      return gatewayFailure(e);
     }
   }
   async getCustomer(id: string): Promise<any> {
@@ -107,7 +114,7 @@ export class StripePaymentGateway extends PaymentGateway {
       const customer = await this.stripe.customers.retrieve(id);
       return { customer };
     } catch (e: any) {
-      return e?.response?.data;
+      return gatewayFailure(e);
     }
   }
 }

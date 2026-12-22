@@ -4,8 +4,10 @@ import { MockProxy, mock } from "jest-mock-extended";
 import { AddFidelityController } from "./addFidelityController";
 import { fakeFidelityEntity } from "@/slices/fidelity/entities/FidelityEntity.spec";
 import { Controller } from "@/application/infra/contracts";
-import { MissingParamError } from "@/application/errors";
+import { AccessDeniedError, MissingParamError } from "@/application/errors";
 import { fakeUserEntity } from "@/slices/user/entities/UserEntity.spec";
+
+const userLogged = { role: "owner", ownerId: fakeFidelityEntity?.ownerId };
 
 describe("AddFidelityController", () => {
   let testInstance: AddFidelityController;
@@ -31,7 +33,7 @@ describe("AddFidelityController", () => {
     expect(testInstance).toBeInstanceOf(Controller);
   });
   test("should call validation with correct params", async () => {
-    await testInstance.execute({ body: fakeFidelityEntity });
+    await testInstance.execute({ body: fakeFidelityEntity, userLogged });
     expect(validation.validate).toHaveBeenCalledWith(fakeFidelityEntity);
     expect(validation.validate).toHaveBeenCalledTimes(1);
   });
@@ -39,6 +41,7 @@ describe("AddFidelityController", () => {
     const result = await testInstance.execute({
       body: fakeFidelityEntity,
       userId: fakeUserEntity?._id,
+      userLogged,
     });
     expect(result).toEqual(
       ok({
@@ -52,11 +55,21 @@ describe("AddFidelityController", () => {
     });
     expect(addFidelity).toHaveBeenCalledTimes(1);
   });
+  test("should not give points in the name of another business", async () => {
+    const result = testInstance.execute({
+      body: fakeFidelityEntity,
+      userId: fakeUserEntity?._id,
+      userLogged: { role: "owner", ownerId: "other business" },
+    });
+    await expect(result).rejects.toThrow(new AccessDeniedError());
+    expect(addFidelity).not.toHaveBeenCalled();
+  });
   test("should throws if addFidelity throw", async () => {
     addFidelity.mockRejectedValueOnce(new Error("error"));
     const result = testInstance.execute({
       body: fakeFidelityEntity,
       userId: fakeUserEntity?._id,
+      userLogged,
     });
     await expect(result).rejects.toThrow(new Error("error"));
   });

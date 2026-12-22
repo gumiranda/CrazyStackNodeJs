@@ -9,6 +9,10 @@ import { mock, MockProxy } from "jest-mock-extended";
 import { RouteDriverRepository } from "./routeDriverRepository";
 
 describe("RouteDriver Mongo Repository", () => {
+  const positionQuery: Query = {
+    fields: { routeId: 123, _id: 1234, lat: 33, lng: 33 },
+    options: {},
+  };
   let fakeQuery: Query;
   let testInstance: RouteDriverRepository;
   let repository: MockProxy<Repository>;
@@ -50,14 +54,11 @@ describe("RouteDriver Mongo Repository", () => {
   });
   test("should rethrow if update of updateRouteDriver throws", async () => {
     repository.upsertAndPush.mockRejectedValueOnce(new Error("Error"));
-    const result = testInstance.updateRouteDriver(fakeQuery, fakeRouteDriverEntity);
+    const result = testInstance.updateRouteDriver(positionQuery, fakeRouteDriverEntity);
     await expect(result).rejects.toThrow("Error");
   });
   test("should call update of updateRouteDriver with correct values", async () => {
-    await testInstance.updateRouteDriver(
-      { ...fakeQuery, fields: { routeId: 123, _id: 1234, lat: 33, lng: 33 } },
-      fakeRouteDriverEntity
-    );
+    await testInstance.updateRouteDriver(positionQuery, fakeRouteDriverEntity);
     expect(repository.upsertAndPush).toHaveBeenCalledWith(
       { _id: 1234, routeId: 123 },
       { ...fakeRouteDriverEntity },
@@ -66,10 +67,22 @@ describe("RouteDriver Mongo Repository", () => {
     expect(repository.upsertAndPush).toHaveBeenCalledTimes(1);
   });
   test("should return a routeDriver updated when updateRouteDriver update it", async () => {
-    const result = await testInstance.updateRouteDriver(fakeQuery, fakeRouteDriverEntity);
+    const result = await testInstance.updateRouteDriver(
+      positionQuery,
+      fakeRouteDriverEntity
+    );
     expect(result).toEqual(fakeRouteDriverEntity);
   });
+  test("should not add a point when only the status changes", async () => {
+    repository.update.mockResolvedValueOnce(fakeRouteDriverEntity);
+    const query = { fields: { routeId: 123, _id: 1234 }, options: {} };
+    const result = await testInstance.updateRouteDriver(query, fakeRouteDriverEntity);
+    expect(result).toEqual(fakeRouteDriverEntity);
+    expect(repository.update).toHaveBeenCalledWith(query.fields, fakeRouteDriverEntity);
+    expect(repository.upsertAndPush).not.toHaveBeenCalled();
+  });
   test("should return a routeDriver updated when updateRouteDriver update it when i pass null", async () => {
+    repository.update.mockResolvedValueOnce(fakeRouteDriverEntity);
     const result = await testInstance.updateRouteDriver(
       null as any,
       fakeRouteDriverEntity
@@ -78,12 +91,15 @@ describe("RouteDriver Mongo Repository", () => {
   });
   test("should return null when updateRouteDriver returns null", async () => {
     repository.upsertAndPush.mockResolvedValueOnce(null);
-    const result = await testInstance.updateRouteDriver(fakeQuery, fakeRouteDriverEntity);
+    const result = await testInstance.updateRouteDriver(
+      positionQuery,
+      fakeRouteDriverEntity
+    );
     expect(result).toBeNull();
   });
   test("should rethrow if update of updateRouteDriver throws", async () => {
     repository.upsertAndPush.mockRejectedValueOnce(new Error("Error"));
-    const result = testInstance.updateRouteDriver(fakeQuery, fakeRouteDriverEntity);
+    const result = testInstance.updateRouteDriver(positionQuery, fakeRouteDriverEntity);
     await expect(result).rejects.toThrow("Error");
   });
   test("should call delete of deleteRouteDriver with correct values", async () => {

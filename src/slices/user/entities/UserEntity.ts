@@ -46,7 +46,9 @@ export type UserData = {
   bio?: string;
   cover?: string;
   link?: string;
+  /** Hash of the code sent by e-mail, valid until tokenExpiresAt. */
   token?: string | null;
+  tokenExpiresAt?: string | null;
 };
 
 export type UserPaginated = {
@@ -100,7 +102,9 @@ export class UserEntity {
   bio?: string;
   cover?: string;
   link?: string;
+  /** Hash of the code sent by e-mail, valid until tokenExpiresAt. */
   token?: string | null;
+  tokenExpiresAt?: string | null;
   constructor(data: UserData) {
     this.createdById = data.createdById;
     this.name = data.name;

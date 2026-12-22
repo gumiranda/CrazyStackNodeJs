@@ -9,6 +9,9 @@ import {
 import { Controller } from "@/application/infra/contracts";
 import { LoadUserByPageGeoNear } from "@/slices/user/useCases";
 
+/** GeoJSON stores the longitude first. */
+const [LNG, LAT] = [0, 1];
+
 export class LoadUserByPageGeoNearController extends Controller {
   constructor(
     private readonly validation: Validation,
@@ -31,10 +34,10 @@ export class LoadUserByPageGeoNearController extends Controller {
     const fields = {
       ...rest,
       lng:
-        httpRequest?.userLogged?.coord?.coordinates?.[1] ??
+        httpRequest?.userLogged?.coord?.coordinates?.[LNG] ??
         httpRequest?.userLogged?.coord?.lng,
       lat:
-        httpRequest?.userLogged?.coord?.coordinates?.[0] ??
+        httpRequest?.userLogged?.coord?.coordinates?.[LAT] ??
         httpRequest?.userLogged?.coord?.lat,
     };
     const sort = { [sortBy]: typeSort === "asc" ? 1 : -1 };

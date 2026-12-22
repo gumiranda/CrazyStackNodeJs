@@ -1,83 +1,68 @@
-import { AddUserRepository, UpdateUserRepository } from "@/slices/user/repositories";
 import { AddOwner } from "@/slices/owner/useCases";
 import { AddService } from "@/slices/service/useCases";
 import { AddCategory } from "@/slices/category/useCases";
-import { AddClient } from "@/slices/client/useCases";
-import { UserEntity } from "@/slices/user/entities";
-import { AddCustomer } from "@/slices/payment/customer/useCases";
-import { AddSubscription } from "@/slices/payment/subscription/useCases";
-import { whiteLabel } from "@/application/infra/config/whiteLabel";
-import { v4 as uuidv4 } from "uuid";
 import type { LoadCategoryPlace } from "@/slices/categoryPlace/useCases";
 import type { AddPlace } from "@/slices/place/useCases";
+import type { Transaction } from "@/application/infra/database/transaction";
+import { whiteLabel } from "@/application/infra/config/whiteLabel";
+import {
+  AddUserRepository,
+  LoadUserRepository,
+  UpdateUserRepository,
+} from "@/slices/user/repositories";
+import { UserEntity } from "@/slices/user/entities";
 
-export type UserInput = {
-  _id: string;
-  password: string;
-  email: string;
-  name: string;
-  phone: string;
-  cpf: string;
-  cnpj?: string;
-};
-export type CompleteOwner = (userCreated: UserInput) => Promise<any | null>;
+/** Creates the business of a new owner. Tells if it was created now. */
+export type CompleteOwner = (userId: string) => Promise<boolean>;
 
 export type CompleteOwnerSignature = (
-  userRepository: AddUserRepository & UpdateUserRepository,
+  userRepository: AddUserRepository & LoadUserRepository & UpdateUserRepository,
   addCategory: AddCategory,
   addService: AddService,
   addOwner: AddOwner,
-  addClient: AddClient,
-  addCustomer: AddCustomer,
-  addSubscription: AddSubscription,
   loadCategoryPlace: LoadCategoryPlace,
-  addPlace: AddPlace
+  addPlace: AddPlace,
+  runInTransaction: Transaction
 ) => CompleteOwner;
 
 export const completeOwner: CompleteOwnerSignature =
   (
-    userRepository: AddUserRepository & UpdateUserRepository,
-    addCategory: AddCategory,
-    addService: AddService,
-    addOwner: AddOwner,
-    addClient: AddClient,
-    addCustomer: AddCustomer,
-    addSubscription: AddSubscription,
-    loadCategoryPlace: LoadCategoryPlace,
-    addPlace: AddPlace
+    userRepository,
+    addCategory,
+    addService,
+    addOwner,
+    loadCategoryPlace,
+    addPlace,
+    runInTransaction
   ) =>
-  async (userCreated: UserInput) => {
-    const { _id, name, password, email, phone, cpf, cnpj } = userCreated;
-    const categoriesToAdd = whiteLabel.categories.map((item: any) => ({
-      name: item.name,
-      description: item.description,
-      active: true,
-      createdById: _id,
-    }));
-    const categoriesInserted = await Promise.all(
-      categoriesToAdd.map((category: any) => addCategory(category))
-    );
-    const servicesInserted = await Promise.all(
-      flattenArray(
-        whiteLabel.categories.map((item: any, index: number) =>
-          item.services.map((service: any) => ({
-            ...service,
-            categoryId: categoriesInserted[index]?._id ?? "",
-            createdById: _id,
-            active: true,
-          }))
-        )
-      ).map((service: any) => addService(service))
-    );
-    const serviceIds =
-      servicesInserted.map((service: any) => service?._id?.toString?.()) ?? [];
-    const serviceOptions =
-      servicesInserted.map((service: any) => ({
-        value: service?._id?.toString?.(),
-        label: service?.name,
-      })) ?? [];
-    const [ownerData, categoryPlace] = await Promise.all([
-      addOwner({
+  (userId: string) =>
+    // One write at a time: a transaction does not accept parallel ones
+    runInTransaction(async () => {
+      const user = await userRepository.loadUser({ fields: { _id: userId }, options: {} });
+      if (!user?._id || user.ownerId) {
+        return false;
+      }
+      const { _id, name, email, password } = user;
+      const services: any[] = [];
+      for (const { services: items, ...item } of [...whiteLabel.categories]) {
+        const category: any = await addCategory({
+          name: item.name,
+          description: item.description,
+          active: true,
+          createdById: _id,
+        } as any);
+        for (const service of items) {
+          services.push(
+            await addService({
+              ...service,
+              categoryId: category?._id ?? "",
+              createdById: _id,
+              active: true,
+            })
+          );
+        }
+      }
+      const owner: any = await addOwner({
         name,
         createdById: _id,
         minimumTimeForReSchedule: 30,
@@ -121,98 +106,57 @@ export const completeOwner: CompleteOwnerSignature =
         ratingsTotal: 0,
         typeTax: "fixed",
         active: true,
-      }),
-      loadCategoryPlace({
+      });
+      const categoryPlace = await loadCategoryPlace({
         fields: { name: `Parceiros ${whiteLabel.systemName}` },
         options: {},
-      }),
-    ]);
-    const taxID = cpf?.length > 0 ? cpf : cnpj;
-    const customer = {
-      createdById: _id,
-      name,
-      email,
-      phone,
-      taxID,
-      correlationID: uuidv4(),
-    };
-    const placeCreated: any = await addPlace({
-      createdById: _id,
-      ownerId: ownerData?._id ?? "",
-      name: ownerData?.name ?? "",
-      description: "",
-      active: true,
-      categoryPlaceId: categoryPlace?._id ?? null,
-    });
-    const customerCreated: any = await addCustomer(customer as any);
-    if (customerCreated?.error === "Há outro cliente com esses dados") {
-      return null;
-    }
-    const { gatewayDetails } = customerCreated;
-    const subscription = await addSubscription({
-      createdById: _id,
-      name,
-      customer: gatewayDetails ? { ...gatewayDetails, taxID: customer?.taxID } : null,
-      value: whiteLabel.valueMonth,
-      comment: "",
-      additionalInfo: [],
-      dayGenerateCharge: Number(new Date().getDate()),
-      globalID: uuidv4(),
-    });
-    const professional = new UserEntity({
-      name: userCreated?.name as string,
-      createdById: userCreated?._id as string,
-      serviceIds: serviceIds,
-      serviceOptions: serviceOptions,
-      email: ("profissional" + email) as string,
-      role: "professional",
-      password: password ?? "",
-      myOwnerId: _id as string,
-      ownerId: ownerData?._id as string,
-      active: true,
-    });
-    const client = new UserEntity({
-      name: name as string,
-      createdById: _id as string,
-      email: ("cliente" + email) as string,
-      role: "client",
-      password: password ?? "",
-      active: true,
-      myOwnerId: _id as string,
-      ownerId: ownerData?._id as string,
-    });
-    const [professionalData, clientUserData, updateUser] = await Promise.all([
-      userRepository.addUser(professional),
-      userRepository.addUser(client),
-      userRepository.updateUser(
-        { fields: { _id } },
+      });
+      await addPlace({
+        createdById: _id,
+        ownerId: owner?._id ?? "",
+        name: owner?.name ?? "",
+        description: "",
+        active: true,
+        categoryPlaceId: categoryPlace?._id ?? null,
+      } as any);
+
+      const linked = {
+        name,
+        password,
+        createdById: _id,
+        myOwnerId: _id,
+        ownerId: owner?._id,
+      };
+      const accounts = [
         {
-          myOwnerId: _id,
-          ownerId: ownerData?._id as string,
-          createdById: _id,
-          customerID: customer?.correlationID,
-          globalID: subscription?.globalID,
+          ...linked,
+          email: `profissional${email}`,
+          role: "professional",
+          serviceIds: services.map((service) => String(service?._id)),
+          serviceOptions: services.map((service) => ({
+            value: String(service?._id),
+            label: service?.name,
+          })),
+        },
+        { ...linked, email: `cliente${email}`, role: "client" },
+      ];
+      for (const account of accounts) {
+        const taken = await userRepository.loadUser({
+          fields: { email: account.email },
+          options: { projection: { password: 0 } },
+        });
+        if (taken) {
+          console.error(
+            `The ${account.role} of owner ${_id} was not created: e-mail in use`
+          );
+          continue;
         }
-      ),
-    ]);
-    // const clientData = await addClient({
-    //   name,
-    //   createdById: _id,
-    //   ownerId: ownerData?._id as string,
-    //   myOwnerId: _id,
-    //   userId: clientUserData?._id as string,
-    //   active: true,
-    // });
-    return {
-      clientUserData,
-      servicesInserted,
-      ownerData,
-      professionalData,
-      updateUser,
-      customerCreated,
-      subscription,
-      placeCreated,
-    };
-  };
-export const flattenArray = (arrays: any) =>
-  arrays?.reduce?.((a: any, b: any) => a?.concat?.(b), []) ?? [];
+        // The password is already the hash: both accounts use the same one of the owner
+        await userRepository.addUser(new UserEntity(account));
+      }
+      await userRepository.updateUser(
+        { fields: { _id }, options: {} },
+        { myOwnerId: _id, ownerId: owner?._id, createdById: _id }
+      );
+      return true;
+    });

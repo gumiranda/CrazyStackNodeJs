@@ -717,3 +717,51 @@ CREATE TABLE "place" (
 );
 
 
+
+-- INTEGRIDADE
+-- Regras que so o banco garante com acessos simultaneos, e tabelas internas da API.
+-- Este bloco pode rodar de novo e tambem em um banco que ja existe: rode daqui ate o fim.
+-- Se um indice unico falhar, existem dados duplicados: corrija os dados e rode de novo.
+CREATE EXTENSION IF NOT EXISTS btree_gist;
+
+ALTER TABLE users ADD COLUMN IF NOT EXISTS "tokenExpiresAt" TIMESTAMP;
+ALTER TABLE transaction ADD COLUMN IF NOT EXISTS "reference" VARCHAR(255);
+
+CREATE UNIQUE INDEX IF NOT EXISTS "one_transaction_per_event" ON transaction("reference");
+CREATE UNIQUE INDEX IF NOT EXISTS "one_charge_per_identifier" ON charge("correlationID");
+CREATE UNIQUE INDEX IF NOT EXISTS "one_record_per_file" ON photo("key");
+
+-- Dois agendamentos ativos do mesmo profissional nunca se sobrepoem. O fim de um pode ser
+-- o inicio do outro.
+DO $$
+BEGIN
+    IF NOT EXISTS (
+        SELECT 1 FROM pg_constraint
+        WHERE conname = 'one_active_appointment_per_slot' AND conrelid = 'appointment'::regclass
+    ) THEN
+        ALTER TABLE appointment ADD CONSTRAINT "one_active_appointment_per_slot"
+            EXCLUDE USING gist (
+                "professionalId" WITH =,
+                tsrange("initDate", "endDate") WITH &&
+            ) WHERE ("active" AND NOT "cancelled");
+    END IF;
+END $$;
+
+CREATE TABLE IF NOT EXISTS errors (
+    "_id" UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+    "domain" VARCHAR(255),
+    "stack" TEXT,
+    "date" TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
+
+-- Mensagens gravadas junto com os dados e entregues depois ao broker
+CREATE TABLE IF NOT EXISTS outbox (
+    "_id" UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+    "topic" VARCHAR(255) NOT NULL,
+    "message" TEXT NOT NULL,
+    "attempts" INT NOT NULL DEFAULT 0,
+    "nextAttemptAt" TIMESTAMP NOT NULL,
+    "lastError" TEXT,
+    "createdAt" TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
+CREATE INDEX IF NOT EXISTS "next_message_to_deliver" ON outbox("nextAttemptAt");

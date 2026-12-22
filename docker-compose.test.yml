@@ -1,0 +1,45 @@
+# Disposable services of `yarn test:external`. Local ports only, no volume, no real data.
+name: crazystack-test
+services:
+  rabbitmq:
+    image: rabbitmq:3.13-alpine
+    ports: ["127.0.0.1:56721:5672"]
+    healthcheck:
+      test: rabbitmq-diagnostics -q check_port_connectivity
+      interval: 2s
+      retries: 60
+  redis:
+    image: redis:7-alpine
+    ports: ["127.0.0.1:56790:6379"]
+    healthcheck:
+      test: redis-cli ping
+      interval: 2s
+      retries: 30
+  postgres:
+    image: imresamu/postgis:16-3.4-alpine
+    environment:
+      POSTGRES_PASSWORD: test
+      POSTGRES_DB: crazystack_test
+    ports: ["127.0.0.1:56432:5432"]
+    healthcheck:
+      # Through TCP: the server that runs the first scripts only listens to the socket
+      test: pg_isready -h 127.0.0.1 -U postgres -d crazystack_test
+      interval: 2s
+      retries: 60
+  kafka:
+    image: apache/kafka:3.9.0
+    ports: ["127.0.0.1:56920:56920"]
+    environment:
+      KAFKA_NODE_ID: 1
+      KAFKA_PROCESS_ROLES: broker,controller
+      KAFKA_LISTENERS: PLAINTEXT://:9092,CONTROLLER://:9093,HOST://:56920
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://localhost:9092,HOST://127.0.0.1:56920
+      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: CONTROLLER:PLAINTEXT,PLAINTEXT:PLAINTEXT,HOST:PLAINTEXT
+      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@localhost:9093
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS: 0
+    healthcheck:
+      test: /opt/kafka/bin/kafka-broker-api-versions.sh --bootstrap-server localhost:9092
+      interval: 5s
+      retries: 30

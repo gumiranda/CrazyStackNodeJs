@@ -1,4 +1,3 @@
-/* eslint-disable no-unsafe-optional-chaining */
 import {
   HttpRequest,
   HttpResponse,
@@ -7,12 +6,13 @@ import {
   ok,
 } from "@/application/helpers";
 import { Controller } from "@/application/infra/contracts";
-import { AddTransaction } from "@/slices/payment/transaction/useCases";
+import { ConfirmPayment } from "@/slices/payment/transaction/useCases";
 
+/** Receives the events of the payment gateway: only its webhook route uses it. */
 export class AddTransactionController extends Controller {
   constructor(
     private readonly validation: Validation,
-    private readonly addTransaction: AddTransaction
+    private readonly confirmPayment: ConfirmPayment
   ) {
     super();
   }
@@ -21,10 +21,7 @@ export class AddTransactionController extends Controller {
     if (errors?.length > 0) {
       return badRequest(errors);
     }
-    const transactionCreated = await this.addTransaction({
-      ...httpRequest?.body,
-      createdById: httpRequest?.userId,
-    });
-    return ok(transactionCreated);
+    const processed = await this.confirmPayment(httpRequest?.body);
+    return ok({ processed });
   }
 }

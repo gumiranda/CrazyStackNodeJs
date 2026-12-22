@@ -1,3 +1,4 @@
+import { coordSchema } from "@/application/types/coord";
 import { idSchema } from "@/application/types/id";
 import { listFilters, listQuerySchema } from "../listQuerySchema";
 import { ownerFields } from "../owner/ownerSchema";
@@ -17,13 +18,7 @@ const bodyAddUserJsonSchema = {
     password: { type: "string" },
     passwordConfirmation: { type: "string" },
     serviceIds: { type: "array", items: idSchema },
-    coord: {
-      type: "object",
-      properties: {
-        type: { type: "string", enum: ["Point"] },
-        coordinates: { type: "array", items: { type: "number" } },
-      },
-    },
+    coord: coordSchema,
   },
 };
 const headersJsonSchema = {

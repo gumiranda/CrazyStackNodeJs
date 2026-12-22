@@ -2,6 +2,7 @@
 import "./application/infra/config/module-alias";
 import { env, routes, MongoHelper, ensureMongoIndexes } from "@/application/infra";
 import Fastify, { FastifyInstance } from "fastify";
+import { STATUS_CODES } from "http";
 import cors from "@fastify/cors";
 import websocket from "@fastify/websocket";
 const { fastifyRequestContextPlugin } = require("@fastify/request-context");
@@ -12,18 +13,39 @@ import {
 } from "./application/infra/messaging/consumers";
 import { newOwnerConsumer } from "./application/infra/messaging/consumers/OwnerConsumer";
 import { closePool } from "./application/infra/database/postgres";
-import { consumeMessage } from "./application/infra/messaging";
+import { startMessaging } from "./application/infra/messaging";
+import { errorResponse } from "./application/helpers";
+import { describeError } from "./application/helpers/utils/describeError";
 import fastifySwagger from "@fastify/swagger";
 import fastifySwaggerUI from "@fastify/swagger-ui";
 import { emailConsumer } from "./application/infra/messaging/consumers/SendEmailVerification";
 import { resendEmailVerificationConsumer } from "./application/infra/messaging/consumers/ResendEmailVerification";
 
 export const makeFastifyInstance = async (externalMongoClient: any) => {
-  const fastify: FastifyInstance = Fastify({ logger: true });
+  const fastify: FastifyInstance = Fastify({
+    logger: true,
+    trustProxy: env.trustProxy === "true",
+  });
+  // Receives what the controllers answer as an Error and what fails outside of them
+  fastify.setErrorHandler((error: any, request, reply) => {
+    if (reply.statusCode < 500) {
+      return reply.send(error);
+    }
+    request.log.error(describeError(error));
+    const { statusCode, data } = errorResponse(error);
+    return reply.code(statusCode).send({
+      statusCode,
+      error: STATUS_CODES[statusCode],
+      message: data.message,
+    });
+  });
   try {
     const client = externalMongoClient ?? (await MongoHelper.connect(env.mongoUri));
     if (env.database === "mongodb") {
-      if (env.environment === "production" && !(await MongoHelper.supportsTransactions())) {
+      if (
+        env.environment === "production" &&
+        !(await MongoHelper.supportsTransactions())
+      ) {
         throw new Error("MongoDB must be a replica set: bookings and payments need it");
       }
       await ensureMongoIndexes();
@@ -104,11 +126,13 @@ export const makeFastifyInstance = async (externalMongoClient: any) => {
     return fastify;
   } catch (error) {
     await closePool();
-    fastify.log.error(error);
+    fastify.log.error(describeError(error));
     process.exit(1);
   }
 };
-let brokerMessagingAdapter: any;
+let messaging: ReturnType<typeof startMessaging> | null = null;
+const report = (text: string) => (error: any) =>
+  console.error(`${text}:`, describeError(error));
 // Run the server!
 const start = async () => {
   try {
@@ -128,12 +152,10 @@ const start = async () => {
       console.log("O pai ta on");
     });
     gracefulServer.on(GracefulServer.SHUTTING_DOWN, () => {
-      closePool().then(() => {
-        console.log("desconectou do banco");
-      });
-      brokerMessagingAdapter.disconnect().then(() => {
-        console.log("desconectou brokerMessaging");
-      });
+      (messaging?.stop() ?? Promise.resolve())
+        .catch(report("Error disconnecting the broker"))
+        .then(closePool)
+        .catch(report("Error disconnecting the database"));
       console.log("O pai ta ficando off");
     });
     gracefulServer.on(GracefulServer.SHUTDOWN, (error: any) => {
@@ -144,8 +166,9 @@ const start = async () => {
     fastifyInstance.log.info(`server listening on ${port}`);
     gracefulServer.setReady();
     fastifyInstance.swagger();
-    brokerMessagingAdapter = await consumeMessage({ consumers: brokerMessagingConsumers });
+    messaging = startMessaging(brokerMessagingConsumers);
   } catch (err) {
+    report("The API could not start")(err);
     await closePool();
     process.exit(1);
   }

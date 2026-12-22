@@ -13,7 +13,7 @@ export class LogController extends Controller {
   }
   override async handle(httpRequest: HttpRequest<any>): Promise<HttpResponse<any>> {
     const httpResponse = await super.handle(httpRequest);
-    if (httpResponse?.statusCode === 500) {
+    if (httpResponse?.statusCode >= 500) {
       await this.log(httpResponse?.data);
     }
     return httpResponse;

@@ -16,6 +16,8 @@ export type SubscriptionData = {
   gatewayDetails?: any;
   priceId?: string;
   pagarmeSubscription?: PagarmeSubscription;
+  /** Identifies the subscription in the gateway before it exists. */
+  correlationID?: string;
 };
 
 export type SubscriptionPaginated = {

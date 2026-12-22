@@ -36,8 +36,10 @@ describe("AddUserController", () => {
   });
   test("should call addUser with correct params", async () => {
     const result = await testInstance.execute({
-      body: fakeUserEntity,
+      // Whatever the body says, the new user belongs to who creates it
+      body: { ...fakeUserEntity, ownerId: "other salon", myOwnerId: "other owner" },
       userId: fakeUserEntity?._id,
+      userLogged: { ownerId: "my salon" },
     });
     expect(result).toEqual(
       ok({
@@ -48,6 +50,8 @@ describe("AddUserController", () => {
     expect(addUser).toHaveBeenCalledWith({
       ...fakeUserEntity,
       createdById: fakeUserEntity?._id,
+      myOwnerId: fakeUserEntity?._id,
+      ownerId: "my salon",
     });
     expect(addUser).toHaveBeenCalledTimes(1);
   });

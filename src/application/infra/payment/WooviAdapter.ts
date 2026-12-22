@@ -1,139 +1,87 @@
-import axios from "axios";
+import axios, { AxiosInstance } from "axios";
 import { PaymentGateway } from "../contracts";
 import { env } from "../config";
+import { GATEWAY_TIMEOUT, gatewayFailure } from "./gatewayFailure";
 
 export class WooviPaymentGateway extends PaymentGateway {
-  private apiKey: string;
+  private readonly api: AxiosInstance;
   constructor(paymentKey: string) {
     super();
-    this.apiKey = paymentKey;
+    this.api = axios.create({
+      baseURL: "https://api.openpix.com.br/api/v1",
+      timeout: GATEWAY_TIMEOUT,
+      headers: { Authorization: paymentKey },
+    });
   }
   async deleteCharge(id: string): Promise<any> {
     try {
-      const response = await axios.delete(
-        `https://api.openpix.com.br/api/v1/charge/${id}`,
-        {
-          headers: {
-            Authorization: this.apiKey,
-          },
-        }
-      );
+      const response = await this.api.delete(`/charge/${encodeURIComponent(id)}`);
       return response?.data;
     } catch (e: any) {
-      return e?.response?.data;
+      return gatewayFailure(e);
     }
   }
   async getCharge(id: string): Promise<any> {
     try {
-      const response = await axios.get(`https://api.openpix.com.br/api/v1/charge/${id}`, {
-        headers: {
-          Authorization: this.apiKey,
-          "content-type": "application/json",
-        },
-      });
+      const response = await this.api.get(`/charge/${encodeURIComponent(id)}`);
       return response?.data;
     } catch (e: any) {
-      return e?.response?.data;
+      return gatewayFailure(e);
     }
   }
   async createCharge(data: any): Promise<any> {
     const { correlationID, value, comment } = data;
     try {
-      const { data } = await axios.post(
-        "https://api.openpix.com.br/api/v1/charge?return_existing=true",
-        { correlationID, value, comment },
-        {
-          headers: {
-            Authorization: this.apiKey,
-            "content-type": "application/json",
-          },
-        }
-      );
+      const { data } = await this.api.post("/charge?return_existing=true", {
+        correlationID,
+        value,
+        comment,
+      });
       return data;
     } catch (e: any) {
-      return e?.response?.data;
+      return gatewayFailure(e);
     }
   }
   async createSubscription(body: any): Promise<any> {
     try {
-      const { data } = await axios.post(
-        "https://api.openpix.com.br/api/v1/subscriptions",
-        body,
-        {
-          headers: {
-            Authorization: this.apiKey,
-            "content-type": "application/json",
-          },
-        }
-      );
+      const { data } = await this.api.post("/subscriptions", body);
       return data;
     } catch (e: any) {
-      return e?.response?.data;
+      return gatewayFailure(e);
     }
   }
   async getSubscription(id: string): Promise<any> {
     try {
-      const response = await axios.get(
-        `https://api.openpix.com.br/api/v1/subscriptions/${id}`,
-        {
-          headers: {
-            Authorization: this.apiKey,
-            "content-type": "application/json",
-          },
-        }
-      );
+      const response = await this.api.get(`/subscriptions/${encodeURIComponent(id)}`);
       return response?.data;
     } catch (e: any) {
-      return e?.response?.data;
+      return gatewayFailure(e);
     }
   }
   async createCustomer(body: any): Promise<any> {
     try {
-      const { data } = await axios.post(
-        "https://api.openpix.com.br/api/v1/customer",
-        body,
-        {
-          headers: {
-            Authorization: this.apiKey,
-            "content-type": "application/json",
-          },
-        }
-      );
+      const { data } = await this.api.post("/customer", body);
       return data;
     } catch (e: any) {
-      return e?.response?.data;
+      return gatewayFailure(e);
     }
   }
   async getCustomer(id: string): Promise<any> {
     try {
-      const response = await axios.get(
-        `https://api.openpix.com.br/api/v1/customer/${id}`,
-        {
-          headers: {
-            Authorization: this.apiKey,
-            "content-type": "application/json",
-          },
-        }
-      );
+      const response = await this.api.get(`/customer/${encodeURIComponent(id)}`);
       return response?.data;
     } catch (e: any) {
-      return e?.response?.data;
+      return gatewayFailure(e);
     }
   }
   async getChargeByCustomer(correlationID: string): Promise<any> {
     try {
-      const response = await axios.get(
-        `https://api.openpix.com.br/api/v1/charge?customer=${correlationID}&status=ACTIVE`,
-        {
-          headers: {
-            Authorization: this.apiKey,
-            "content-type": "application/json",
-          },
-        }
+      const response = await this.api.get(
+        `/charge?customer=${encodeURIComponent(correlationID)}&status=ACTIVE`
       );
       return response?.data;
     } catch (e: any) {
-      return e?.response?.data;
+      return gatewayFailure(e);
     }
   }
 }

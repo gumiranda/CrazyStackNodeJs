@@ -1,24 +1,23 @@
 import type { EmailAdapter } from "../protocols/emailAdapter";
 import { Resend } from "resend";
-
-const resend = new Resend(process.env.RESEND_API_KEY);
+import { env } from "@/application/infra/config/env";
 
 export class ResendAdapter implements EmailAdapter {
+  constructor(private readonly resend: Resend) {}
   async sendEmail(to: string, subject: string, html: string): Promise<any> {
-    const { data, error } = await resend.emails.send({
+    const { data, error } = await this.resend.emails.send({
       from: "Belezix <noreply@belezix.com>",
       to: [to],
       subject,
       html,
     });
+    // The SDK returns the failure instead of throwing: without this nobody tries again
     if (error) {
-      console.log({ error });
-      return error;
+      throw new Error(`Resend refused the e-mail: ${error.name}`);
     }
-    console.log(data);
     return data;
   }
 }
 export const makeResendAdapter = () => {
-  return new ResendAdapter();
+  return new ResendAdapter(new Resend(env.resendApiKey));
 };

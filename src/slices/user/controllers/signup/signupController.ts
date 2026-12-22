@@ -6,18 +6,18 @@ import {
   Validation,
   badRequest,
   forbidden,
-  unauthorized,
   addDays,
   ok,
 } from "@/application/helpers";
 import { Controller } from "@/application/infra/contracts";
-import { AddUser, CompleteOwner, LoadUser } from "@/slices/user/useCases";
+import { AddUser, LoadUser } from "@/slices/user/useCases";
 import { AddAccount } from "@/slices/account/useCases";
-import { EmailInUseError, InvalidParamError } from "@/application/errors";
+import { ConflictError, EmailInUseError, InvalidParamError } from "@/application/errors";
 import emailValidator from "deep-email-validator";
-import { sendMessage } from "@/application/infra/messaging";
+import type { PublishMessage } from "@/application/infra/messaging";
+import type { Transaction } from "@/application/infra/database/transaction";
 import slug from "slug";
-import { generateToken } from "@/application/helpers/utils/generateToken";
+
 export class SignupController extends Controller {
   constructor(
     private readonly validation: Validation,
@@ -25,7 +25,8 @@ export class SignupController extends Controller {
     private readonly loadUser: LoadUser,
     private readonly authentication: Authentication,
     private readonly addAccount: AddAccount,
-    private readonly completeOwner: CompleteOwner
+    private readonly publishMessage: PublishMessage,
+    private readonly runInTransaction: Transaction
   ) {
     super();
   }
@@ -97,45 +98,36 @@ export class SignupController extends Controller {
         genSlug = false;
       }
     }
-    const token = generateToken();
-    const userCreated = await this.addUser({
-      ...httpRequest?.body,
-      slug: userSlug,
-      token,
-    });
-    const { accessToken = null, refreshToken = null } =
-      (await this.authentication.auth(email, password)) || {};
-    if (!accessToken || !refreshToken) {
-      return unauthorized();
-    }
-    await this.addAccount({
-      createdById: userCreated?._id as string,
-      name: userCreated?.name as string,
-      refreshToken,
-      active: true,
-      expiresAt: addDays(new Date(), 1) as unknown as string,
-    });
-    const msg = {
-      userCreated: {
-        email: userCreated?.email,
-        name: userCreated?.name,
-        _id: userCreated?._id,
-        phone: userCreated?.phone,
-        cpf: userCreated?.cpf ?? "",
-        cnpj: userCreated?.cnpj ?? "",
-      },
-    };
-    const message = JSON.stringify(msg);
-    if (role === "owner") {
-      await sendMessage({
-        topic: "newOwner",
-        message,
+    try {
+      // Everything or nothing: an error never leaves a user without its business or its e-mail
+      const signedUp = await this.runInTransaction(async () => {
+        const user = await this.addUser({ ...httpRequest?.body, slug: userSlug });
+        const { accessToken = null, refreshToken = null } =
+          (await this.authentication.auth(email, password)) || {};
+        if (!user?._id || !accessToken || !refreshToken) {
+          throw new Error("The new user could not be authenticated");
+        }
+        await this.addAccount({
+          createdById: user._id,
+          name: user.name,
+          refreshToken,
+          active: true,
+          expiresAt: addDays(new Date(), 1) as unknown as string,
+        });
+        const message = JSON.stringify({ userCreated: { _id: user._id, email } });
+        if (role === "owner") {
+          await this.publishMessage({ topic: "newOwner", message });
+        }
+        await this.publishMessage({ topic: "sendEmailVerification", message });
+        return { user, accessToken, refreshToken };
       });
+      return ok(signedUp);
+    } catch (error) {
+      // Two requests with the same e-mail at the same time
+      if (error instanceof ConflictError) {
+        return forbidden(new EmailInUseError());
+      }
+      throw error;
     }
-    await sendMessage({
-      topic: "sendEmailVerification",
-      message,
-    });
-    return ok({ user: userCreated, accessToken, refreshToken });
   }
 }

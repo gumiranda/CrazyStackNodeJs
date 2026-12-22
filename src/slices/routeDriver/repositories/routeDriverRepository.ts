@@ -45,16 +45,14 @@ export class RouteDriverRepository
     query: Query,
     data: RouteDriverData
   ): Promise<RouteDriverData | null> {
-    return this.repository.upsertAndPush(
-      {
-        routeId: query?.fields?.routeId,
-        _id: query?.fields?._id,
-        createdById: query?.fields?.createdById,
-      },
-      data,
-      {
-        points: { location: { lat: query?.fields?.lat, lng: query?.fields?.lng } },
-      }
-    );
+    const { routeId, _id, createdById, lat, lng } = query?.fields ?? {};
+    const driver = { routeId, _id, createdById };
+    // Only a new position adds a point, a new status does not
+    if (lat === undefined || lng === undefined) {
+      return this.repository.update(driver, data);
+    }
+    return this.repository.upsertAndPush(driver, data, {
+      points: { location: { lat, lng } },
+    });
   }
 }

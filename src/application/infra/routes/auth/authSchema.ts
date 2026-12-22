@@ -1,3 +1,4 @@
+import { coordSchema } from "@/application/types/coord";
 const bodyJsonSchema = {
   type: "object",
   // Closed: anything else (ownerId, customerID, payDay...) would be written in the user
@@ -11,13 +12,7 @@ const bodyJsonSchema = {
     password: { type: "string" },
     phone: { type: "string" },
     passwordConfirmation: { type: "string" },
-    coord: {
-      type: "object",
-      properties: {
-        type: { type: "string", enum: ["Point"] },
-        coordinates: { type: "array", items: { type: "number" } },
-      },
-    },
+    coord: coordSchema,
     role: { type: "string", enum: ["client", "owner", "visitor"] },
   },
 };

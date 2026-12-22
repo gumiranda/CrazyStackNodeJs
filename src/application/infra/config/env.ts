@@ -22,6 +22,8 @@ export const envSchema = z.object({
   awsAccessKeyId: z.string().default(""),
   awsSecretAccessKey: z.string().default(""),
   port: z.coerce.number().default(8080),
+  /** "true" behind a proxy: the address of the client comes in X-Forwarded-For. */
+  trustProxy: z.enum(["true", "false"]).default("false"),
   environment: z
     .enum(["development", "test", "production"], {
       errorMap: () => ({ message: "O ambiente deve ser development, test ou production" }),
@@ -65,6 +67,7 @@ const mapEnv = (source: Source) => ({
   appUrl: source.APP_URL,
   resendApiKey: source.RESEND_API_KEY,
   port: source.PORT,
+  trustProxy: source.TRUST_PROXY,
   environment: source.NODE_ENV,
   redisPort: source.REDIS_PORT,
   redisUrl: source.REDIS_URL,

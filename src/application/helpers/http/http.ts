@@ -3,6 +3,7 @@ import {
   ConflictError,
   ForbiddenError,
   InvalidParamError,
+  PaymentUnavailableError,
   ServerError,
   UnauthorizedError,
 } from "@/application/errors";
@@ -36,6 +37,10 @@ export const conflict = (error: any): HttpResponse<Error> => ({
   statusCode: 409,
   data: error,
 });
+export const unavailable = (error: any): HttpResponse<Error> => ({
+  statusCode: 503,
+  data: error,
+});
 export const serverError = (error: any): HttpResponse<Error> => ({
   statusCode: 500,
   data: new ServerError(error),
@@ -58,6 +63,9 @@ export const errorResponse = (error: any): HttpResponse<any> => {
   }
   if (error instanceof ConflictError) {
     return conflict(error);
+  }
+  if (error instanceof PaymentUnavailableError) {
+    return unavailable(error);
   }
   return serverError(error);
 };

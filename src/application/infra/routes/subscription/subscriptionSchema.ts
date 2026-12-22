@@ -65,6 +65,8 @@ const pagarmeSubscription = {
 };
 const bodyAddSubscriptionJsonSchema = {
   type: "object",
+  // Closed: correlationID and globalID would reach the subscription of someone else
+  additionalProperties: false,
   required: ["name", "customer", "value", "dayGenerateCharge"],
   properties: {
     name: { type: "string" },
@@ -211,7 +213,9 @@ export const updateSubscriptionSchema = {
     },
   },
 };
-const queryStringJsonLoadSubscriptionByPageSchema = listQuerySchema(listFilters.Subscription);
+const queryStringJsonLoadSubscriptionByPageSchema = listQuerySchema(
+  listFilters.Subscription
+);
 const loadSubscriptionByPageResponse = {
   type: "object",
   properties: {

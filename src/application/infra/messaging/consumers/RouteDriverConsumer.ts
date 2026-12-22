@@ -1,4 +1,3 @@
-import { HttpRequest } from "@/application/helpers";
 import { parseJSON } from "@/application/helpers/utils";
 import { makeUpdateRouteDriverController } from "@/slices/routeDriver/controllers";
 import { makeUpdateRouteDriverFactory } from "@/slices/routeDriver/useCases";
@@ -6,49 +5,38 @@ import { makeUpdateRouteDriverFactory } from "@/slices/routeDriver/useCases";
 export const updatePositionConsumer = {
   topic: "updatePosition",
   callback: async (message: string) => {
-    const parsedMessage = parseJSON(message);
-    if (!parsedMessage) {
+    const { userId, routeDriverId, lat, lng, route_id } = parseJSON(message) ?? {};
+    if (!userId) {
       return;
     }
-    const { userId, routeDriverId, lat, lng, route_id } = parsedMessage || {};
-    const controller = makeUpdateRouteDriverController();
-    const httpRequest: HttpRequest = {
+    const { statusCode } = await makeUpdateRouteDriverController().handle({
       body: { updatedAt: new Date() },
       params: {},
       headers: {},
       userId,
-      query: {
-        _id: routeDriverId,
-        lat,
-        lng,
-        routeId: route_id,
-      },
+      query: { _id: routeDriverId, lat, lng, routeId: route_id },
       userLogged: {},
-    };
-    const { statusCode, data } = await controller.handle(httpRequest);
-    console.log({ statusCode, parsedMessage, data });
+    });
+    // The controller already logged the reason: the broker only has to deliver it again
+    if (statusCode >= 500) {
+      throw new Error("Position not stored");
+    }
   },
 };
 export const routeDriverFinishedConsumer = {
   topic: "routeDriverFinished",
   callback: async (message: string) => {
-    const parsedMessage = parseJSON(message);
-    if (!parsedMessage) {
-      return;
-    }
     const { routeDriverId, routeId, newStatus, currentStatus, userId } =
-      parsedMessage || {};
-    if (currentStatus === "finished") {
+      parseJSON(message) ?? {};
+    if (!routeDriverId || !userId || currentStatus === "finished") {
       return;
     }
-    const updateRouteDriver = makeUpdateRouteDriverFactory();
-    const updatedRouteDriver = await updateRouteDriver(
+    await makeUpdateRouteDriverFactory()(
       {
         fields: { _id: routeDriverId, routeId, createdById: userId },
         options: {},
       },
       { status: newStatus } as any
     );
-    console.log({ parsedMessage, updatedRouteDriver });
   },
 };

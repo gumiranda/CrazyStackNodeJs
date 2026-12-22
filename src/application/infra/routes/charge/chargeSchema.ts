@@ -68,9 +68,14 @@ const PAGARME_ORDER = {
 
 const bodyAddChargeJsonSchema = {
   type: "object",
+  additionalProperties: false,
   required: ["correlationID"],
   properties: {
+    name: { type: "string" },
     correlationID: { type: "string" },
+    value: { type: "number" },
+    comment: { type: "string" },
+    additionalInfo: {},
     pagarmeOrder: PAGARME_ORDER,
   },
 };
@@ -200,23 +205,13 @@ const updateChargeResponse = {
     gatewayDetails: {},
   },
 };
+/** Status, value and identifiers belong to the gateway: the webhook trusts what is stored. */
 const updateChargeBody = {
   type: "object",
   additionalProperties: false,
   properties: {
-    status: { type: "string" },
-    customer: { type: "object" },
-    value: { type: "number" },
     comment: { type: "string" },
-    correlationID: { type: "string" },
-    paymentLinkID: { type: "string" },
-    paymentLinkUrl: { type: "string" },
-    qrCodeImage: { type: "string" },
-    expiresIn: { type: "number" },
-    expiresDate: { type: "string" },
-    brCode: { type: "string" },
     additionalInfo: {},
-    gatewayDetails: {},
   },
 };
 export const updateChargeSchema = {

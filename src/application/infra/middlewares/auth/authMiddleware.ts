@@ -16,7 +16,8 @@ import { env } from "@/application/infra/config";
 export class AuthMiddleware implements Middleware {
   constructor(
     private readonly loadUser: LoadUser,
-    private readonly roles: string[]
+    private readonly roles: string[],
+    private readonly acceptsOverdue = false
   ) {}
   private async verifyToken(token: string, secret: string): Promise<any> {
     try {
@@ -43,7 +44,7 @@ export class AuthMiddleware implements Middleware {
           // The role comes from the stored user, whatever the database: never from the token
           if (user && payday && this.roles.includes(user.role)) {
             const daysToNextPayment = calculateDaysToNextPayment(payday);
-            if (-30 < daysToNextPayment || user.role !== "owner") {
+            if (this.acceptsOverdue || -30 < daysToNextPayment || user.role !== "owner") {
               return ok({ userId: user._id, userLogged: user, daysToNextPayment });
             }
           }

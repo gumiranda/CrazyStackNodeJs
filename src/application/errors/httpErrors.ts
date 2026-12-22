@@ -55,6 +55,16 @@ export class SlotTakenError extends ConflictError {
     this.name = "SlotTakenError";
   }
 }
+/** The payment gateway did not answer: the client may send the same request again. */
+export class PaymentUnavailableError extends Error {
+  constructor(cause?: any) {
+    super("Payment provider unavailable, try again");
+    this.name = "PaymentUnavailableError";
+    // Only for the log. Not enumerable, so it is never part of an answer.
+    const reason = [cause?.type ?? cause?.name, cause?.code, cause?.message];
+    this.stack = `${this.stack}\ncaused by ${reason.filter(Boolean).join(" ")}`;
+  }
+}
 export class AccessDeniedError extends Error {
   constructor() {
     super("Access denied");
