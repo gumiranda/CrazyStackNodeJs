@@ -9,5 +9,5 @@ Object.assign(process.env, {
   REDIS_URL: "127.0.0.1",
   REDIS_PORT: "56790",
   REDIS_TLS: "false",
-  DATABASE_URL: "postgres://postgres:test@127.0.0.1:56432/crazystack_test",
+  DATABASE_URL: "postgres://postgres:test@127.0.0.1:56432/crazystack_test?sslmode=disable",
 });

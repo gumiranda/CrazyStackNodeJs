@@ -22,7 +22,9 @@ export const mapQueryParamsToQueryMongo = (queryParams: any): any => {
   const newQuery: any = {};
   const keys = Object.keys(queryParams);
   for (const key of keys) {
-    if (key?.includes?.("Ids")) {
+    if (key === "_id" && typeof queryParams[key] === "string") {
+      newQuery[key] = new ObjectId(queryParams[key]);
+    } else if (key?.includes?.("Ids")) {
       const auxArraySplitted = queryParams[key].split?.(",");
       const arrayIdsMapped = auxArraySplitted?.map?.(
         (elementId: string) => new ObjectId(elementId)

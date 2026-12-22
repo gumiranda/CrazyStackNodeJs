@@ -9,29 +9,36 @@ import { loadServiceByPageGetSchema } from "../service/serviceSchema";
 import { loadUserByPageAdapter } from "../user/userAdapter";
 import { loadUserByPageGetSchema } from "../user/userSchema";
 
+/** Same contract as the private route, but nobody has to send a token. */
+const withoutLogin = ({ schema: { headers, security, ...schema } }: any) => ({ schema });
+
 async function publica(fastify: any) {
-  fastify.get("/public/user/loadByPage", loadUserByPageGetSchema, loadUserByPageAdapter());
-  fastify.get("/public/owner/load", loadOwnerGetSchema, loadOwnerAdapter());
+  fastify.get(
+    "/public/user/loadByPage",
+    withoutLogin(loadUserByPageGetSchema),
+    loadUserByPageAdapter()
+  );
+  fastify.get("/public/owner/load", withoutLogin(loadOwnerGetSchema), loadOwnerAdapter());
 
   fastify.get(
     "/public/owner/loadByPage",
-    loadOwnerByPageGetSchema,
+    withoutLogin(loadOwnerByPageGetSchema),
     loadOwnerByPageAdapter()
   );
   fastify.get(
     "/public/service/loadByPage",
-    loadServiceByPageGetSchema,
+    withoutLogin(loadServiceByPageGetSchema),
     loadServiceByPageAdapter()
   );
   fastify.get(
     "/public/place/loadByPage",
-    loadPlaceByPageGetSchema,
+    withoutLogin(loadPlaceByPageGetSchema),
     loadPlaceByPageAdapter()
   );
-  fastify.get("/public/place/load", loadPlaceGetSchema, loadPlaceAdapter());
+  fastify.get("/public/place/load", withoutLogin(loadPlaceGetSchema), loadPlaceAdapter());
   fastify.get(
     "/public/categoryPlace/loadByPage",
-    loadCategoryPlaceByPageGetSchema,
+    withoutLogin(loadCategoryPlaceByPageGetSchema),
     loadCategoryPlaceByPageAdapter()
   );
 }

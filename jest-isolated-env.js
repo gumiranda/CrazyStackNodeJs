@@ -24,7 +24,6 @@ Object.assign(process.env, {
   REDIS_URL: "127.0.0.1",
   REDIS_PORT: "1",
   MESSAGE_BROKER: "rabbitmq",
-  FUSORARIOBR: "inactive",
   RESEND_API_KEY: "re_test",
 });
 for (const name of Object.keys(process.env)) {

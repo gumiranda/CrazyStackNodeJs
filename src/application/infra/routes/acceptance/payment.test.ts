@@ -1,8 +1,16 @@
 import { createSign, generateKeyPairSync } from "crypto";
 import { addDays } from "date-fns";
-import { makeFastifyInstance } from "@/index";
-import { env, MongoHelper } from "@/application/infra";
-import { find, findById, makeApi, makePerson } from "@/application/helpers/mocks/scenario";
+import { env } from "@/application/infra";
+import {
+  Api,
+  clear,
+  find,
+  findById,
+  insert,
+  isMongo,
+  makePerson,
+  startApi,
+} from "@/application/helpers/mocks/scenario";
 
 jest.setTimeout(500000);
 
@@ -12,32 +20,26 @@ const woovi = generateKeyPairSync("rsa", {
   privateKeyEncoding: { type: "pkcs8", format: "pem" },
 });
 const secret = "registered in our webhook";
+/** PostgreSQL returns NUMERIC as text. */
+const numeric = (value: number) => (isMongo ? value : String(value));
 const DAY = 24 * 60 * 60 * 1000;
 const daysFromNow = (date: any) =>
   Math.round((new Date(date).getTime() - Date.now()) / DAY);
 
 describe("Payment webhook", () => {
   let fastify: any;
-  let api: ReturnType<typeof makeApi>;
+  let api: Api;
+  let stop: () => Promise<void>;
   let sequence = 0;
   beforeAll(async () => {
     Object.assign(env, {
       wooviPublicKey: Buffer.from(woovi.publicKey).toString("base64"),
       wooviWebhookKey: secret,
     });
-    const client = await MongoHelper.connect(process.env.MONGO_URL as string);
-    fastify = await makeFastifyInstance(client);
-    await fastify.ready();
-    api = makeApi(fastify);
+    ({ fastify, api, stop } = await startApi());
   });
-  afterAll(async () => {
-    await fastify.close();
-    await MongoHelper.disconnect();
-  });
-  beforeEach(async () => {
-    await (await MongoHelper.getCollection("transaction")).deleteMany({});
-    await (await MongoHelper.getCollection("errors")).deleteMany({});
-  });
+  afterAll(() => stop());
+  beforeEach(() => clear("transaction", "errors"));
 
   const sendEvent = async (event: any, headers: any = {}) => {
     const payload = JSON.stringify(event);
@@ -117,9 +119,8 @@ describe("Payment webhook", () => {
   });
   test("should find the payer by the charge created in our API", async () => {
     const owner = await makeOwner();
-    const charges = await MongoHelper.getCollection("charge");
     const correlationID = "created-in-our-api";
-    await charges.insertOne({
+    await insert("charge", {
       correlationID,
       createdById: owner._id,
       value: 2990,
@@ -127,7 +128,7 @@ describe("Payment webhook", () => {
     });
     await sendEvent(completed({ customerID: "someone else" }, { correlationID }));
     expect(daysFromNow(await payDayOf(owner))).toBe(60);
-    expect(await charges.findOne({ correlationID })).toMatchObject({
+    expect((await find("charge", { correlationID }))[0]).toMatchObject({
       status: "COMPLETED",
     });
   });
@@ -145,8 +146,7 @@ describe("Payment webhook", () => {
   test("a value different from the one charged should not extend the access", async () => {
     const owner = await makeOwner();
     const correlationID = "expensive";
-    const charges = await MongoHelper.getCollection("charge");
-    await charges.insertOne({ correlationID, createdById: owner._id, value: 5000 });
+    await insert("charge", { correlationID, createdById: owner._id, value: 5000 });
     await sendEvent(completed(owner, { correlationID }));
     expect(daysFromNow(await payDayOf(owner))).toBe(30);
   });
@@ -179,30 +179,29 @@ describe("Payment webhook", () => {
   });
   test("nobody should change the financial data of a charge", async () => {
     const owner = await makeOwner();
-    const charges = await MongoHelper.getCollection("charge");
     const stored = { correlationID: "mine", value: 1, status: "ACTIVE" };
-    await charges.insertOne({ ...stored, createdById: owner._id });
+    await insert("charge", { ...stored, createdById: owner._id });
     await api(owner, "PATCH", "/charge/update?correlationID=mine", {
       correlationID: "of-someone-else",
       value: 2990,
       status: "COMPLETED",
       comment: "ok",
     });
-    expect(await charges.findOne({ createdById: owner._id })).toMatchObject({
+    expect((await find("charge", { createdById: owner._id }))[0]).toMatchObject({
       ...stored,
+      value: numeric(1),
       comment: "ok",
     });
   });
   test("nobody should take over the charge of someone else", async () => {
     const [owner, attacker] = [await makeOwner(), await makeOwner()];
-    const charges = await MongoHelper.getCollection("charge");
-    await charges.insertOne({ correlationID: "victim", createdById: owner._id });
+    await insert("charge", { correlationID: "victim", value: 1, createdById: owner._id });
     const { status } = await api(attacker, "POST", "/charge/add", {
       name: "charge",
       correlationID: "victim",
       value: 2990,
     });
     expect(status).toBe(409);
-    expect(await charges.countDocuments({ correlationID: "victim" })).toBe(1);
+    expect(await find("charge", { correlationID: "victim" })).toHaveLength(1);
   });
 });

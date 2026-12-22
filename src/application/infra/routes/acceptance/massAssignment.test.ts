@@ -1,14 +1,15 @@
-import { ObjectId } from "mongodb";
-import { makeFastifyInstance } from "@/index";
-import { MongoHelper } from "@/application/infra";
 import {
+  Api,
   find,
   findById,
-  makeApi,
+  insert,
   makeClient,
   makePerson,
   makeSalon,
+  newId,
+  startApi,
 } from "@/application/helpers/mocks/scenario";
+import { makeRecord } from "@/application/helpers/mocks/records";
 
 jest.setTimeout(500000);
 jest.mock("deep-email-validator", () => {
@@ -23,18 +24,12 @@ jest.mock("deep-email-validator", () => {
 
 /** The body decides what the client may change, never who owns the record. */
 describe("Fields that only the server decides", () => {
-  let fastify: any;
-  let api: ReturnType<typeof makeApi>;
+  let api: Api;
+  let stop: () => Promise<void>;
   beforeAll(async () => {
-    const client = await MongoHelper.connect(process.env.MONGO_URL as string);
-    fastify = await makeFastifyInstance(client);
-    await fastify.ready();
-    api = makeApi(fastify);
+    ({ api, stop } = await startApi());
   });
-  afterAll(async () => {
-    await fastify.close();
-    await MongoHelper.disconnect();
-  });
+  afterAll(() => stop());
 
   test("signup should not join the salon of someone else", async () => {
     const victim = await makeSalon();
@@ -90,41 +85,27 @@ describe("Fields that only the server decides", () => {
     expect(await find("users", { email: "falso@example.com" })).toHaveLength(0);
   });
   test.each([
-    ["fidelity", { points: 10 }],
-    ["order", { totalValue: 10 }],
-    ["client", { phone: "1" }],
-    ["service", { price: 10 }],
-    ["recurrence", { frequency: 1 }],
-    ["ride", { status: 0 }],
-    ["product", {}],
-    ["category", {}],
-    ["customer", {}],
-    ["routeDriver", {}],
-    ["mapRoute", {}],
-    ["place", {}],
-    ["rating", {}],
-    ["ratingResult", {}],
-    ["subscription", {}],
-    ["charge", { value: 1 }],
-  ])("an update of %s should not change its owner", async (name, data) => {
+    "fidelity",
+    "order",
+    "client",
+    "service",
+    "recurrence",
+    "ride",
+    "product",
+    "category",
+    "customer",
+    "routeDriver",
+    "mapRoute",
+    "place",
+    "rating",
+    "ratingResult",
+    "subscription",
+    "charge",
+  ])("an update of %s should not change its owner", async (name) => {
     const salon = await makeSalon();
     const victim = await makeSalon();
-    const collection = await MongoHelper.getCollection(name);
-    const reference = { correlationID: `c-${name}`, globalID: `g-${name}` };
-    const { insertedId } = await collection.insertOne({
-      name: "original",
-      createdById: salon.owner._id,
-      ownerId: salon.ownerId,
-      ...reference,
-      ...data,
-    });
-    const query =
-      name === "subscription"
-        ? `globalID=${reference.globalID}`
-        : ["customer", "charge"].includes(name)
-          ? `correlationID=${reference.correlationID}`
-          : `_id=${insertedId}`;
-    const { status } = await api(salon.owner, "PATCH", `/${name}/update?${query}`, {
+    const { _id, query, ...before } = await makeRecord(name, salon);
+    await api(salon.owner, "PATCH", `/${name}/update?${query}`, {
       name: "changed",
       source_id: "1",
       destination_id: "2",
@@ -132,13 +113,10 @@ describe("Fields that only the server decides", () => {
       ownerId: String(victim.ownerId),
       createdAt: "2000-01-01",
     });
-    const stored = await findById(name, insertedId);
-    expect({ status, createdById: String(stored?.createdById) }).toEqual({
-      status: expect.any(Number),
-      createdById: String(salon.owner._id),
-    });
-    expect(String(stored?.ownerId)).toBe(String(salon.ownerId));
-    expect(stored?.createdAt).toBeUndefined();
+    const stored = await findById(name, _id);
+    expect(String(stored.createdById)).toBe(String(salon.owner._id));
+    expect(String(stored.ownerId)).toBe(String(before.ownerId));
+    expect(new Date(stored.createdAt).getFullYear()).not.toBe(2000);
   });
   test("a client cannot give points to themselves or write an order", async () => {
     const salon = await makeSalon();
@@ -162,7 +140,7 @@ describe("Fields that only the server decides", () => {
       const body = {
         name: "alheio",
         ownerId: String(victim.ownerId),
-        categoryPlaceId: String(new ObjectId()),
+        categoryPlaceId: String(newId()),
         coord: { type: "Point", coordinates: [0, 0] },
       };
       const { status } = await api(salon.owner, "POST", `/${name}/add`, body);
@@ -174,19 +152,18 @@ describe("Fields that only the server decides", () => {
     const admin = await makePerson("admin");
     const salon = await makeSalon();
     const client = await makeClient();
-    const trends = await MongoHelper.getCollection("trend");
-    const { insertedId } = await trends.insertOne({ hashtag: "#belezix", active: true });
+    const { _id } = await insert("trend", { hashtag: "#belezix", counter: 1 });
     for (const person of [client, salon.owner, salon.professional]) {
       const add = await api(person, "POST", "/trend/add", { hashtag: "#x" });
-      const update = await api(person, "PATCH", `/trend/update?_id=${insertedId}`, {
+      const update = await api(person, "PATCH", `/trend/update?_id=${_id}`, {
         hashtag: "#x",
       });
-      const remove = await api(person, "DELETE", `/trend/delete?_id=${insertedId}`);
+      const remove = await api(person, "DELETE", `/trend/delete?_id=${_id}`);
       expect([add.status, update.status, remove.status]).toEqual([403, 403, 403]);
     }
-    expect(await findById("trend", insertedId)).toMatchObject({ hashtag: "#belezix" });
-    const removed = await api(admin, "DELETE", `/trend/delete?_id=${insertedId}`);
+    expect(await findById("trend", _id)).toMatchObject({ hashtag: "#belezix" });
+    const removed = await api(admin, "DELETE", `/trend/delete?_id=${_id}`);
     expect(removed.status).toBe(200);
-    expect(await findById("trend", insertedId)).toBeNull();
+    expect(await findById("trend", _id)).toBeNull();
   });
 });

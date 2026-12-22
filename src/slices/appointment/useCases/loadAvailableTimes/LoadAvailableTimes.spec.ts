@@ -8,10 +8,8 @@ import {
 import { fakeAvailableTimesEntity } from "@/slices/appointment/entities/AppointmentEntity.spec";
 import { LoadAvailableTimes, loadAvailableTimes } from "./LoadAvailableTimes";
 import { LoadServiceRepository } from "@/slices/service/repositories";
-import { LoadUserRepository } from "@/slices/user/repositories";
 import { LoadOwnerRepository } from "@/slices/owner/repositories";
 import { queryDateGenerator } from "@/application/helpers/date";
-import { fakeUserEntity } from "@/slices/user/entities/UserEntity.spec";
 import { fakeOwnerEntity } from "@/slices/owner/entities/OwnerEntity.spec";
 import { fakeServiceEntity } from "@/slices/service/entities/ServiceEntity.spec";
 
@@ -21,13 +19,11 @@ describe("LoadAvailableTimes", () => {
   let testInstance: LoadAvailableTimes;
   let loadAvailableTimesRepository: MockProxy<LoadAvailableTimesRepository>;
   let serviceRepository: MockProxy<LoadServiceRepository>;
-  let userRepository: MockProxy<LoadUserRepository>;
   let ownerRepository: MockProxy<LoadOwnerRepository>;
   beforeAll(async () => {
     MockDate.set(new Date());
     loadAvailableTimesRepository = mock();
     serviceRepository = mock();
-    userRepository = mock();
     ownerRepository = mock();
     fakeQueryAvailableTimesRepository = {
       endDay: queryDateGenerator(new Date().toISOString())?.endDay,
@@ -43,7 +39,6 @@ describe("LoadAvailableTimes", () => {
     loadAvailableTimesRepository.loadAvailableTimes.mockResolvedValue(
       fakeAvailableTimesEntity
     );
-    userRepository.loadUser.mockResolvedValue(fakeUserEntity);
     ownerRepository.loadOwner.mockResolvedValue(fakeOwnerEntity);
     serviceRepository.loadService.mockResolvedValue(fakeServiceEntity);
   });
@@ -51,7 +46,6 @@ describe("LoadAvailableTimes", () => {
     testInstance = loadAvailableTimes(
       loadAvailableTimesRepository,
       serviceRepository,
-      userRepository,
       ownerRepository
     );
   });
@@ -92,7 +86,7 @@ describe("LoadAvailableTimes", () => {
   });
   it("should return null if load of loadOwner returns null", async () => {
     loadAvailableTimesRepository.loadAvailableTimes.mockResolvedValueOnce(null);
-    ownerRepository.loadOwner.mockResolvedValueOnce(null);
+    ownerRepository.loadOwner.mockResolvedValueOnce(null).mockResolvedValueOnce(null);
     const appointment = await testInstance(fakeQueryAvailableTimes);
     expect(appointment).toBeNull();
   });
@@ -101,9 +95,9 @@ describe("LoadAvailableTimes", () => {
     const appointment = await testInstance(fakeQueryAvailableTimes);
     expect(appointment).toBeNull();
   });
-  it("should return null if load of loadUser returns null", async () => {
+  it("should accept the id of the owner's user in place of the owner's", async () => {
     loadAvailableTimesRepository.loadAvailableTimes.mockResolvedValueOnce(null);
-    userRepository.loadUser.mockResolvedValueOnce(null);
+    ownerRepository.loadOwner.mockResolvedValueOnce(null);
     const appointment = await testInstance(fakeQueryAvailableTimes);
     expect(appointment).toEqual({ timeAvailable: [], timeAvailableProfessional: [] });
   });

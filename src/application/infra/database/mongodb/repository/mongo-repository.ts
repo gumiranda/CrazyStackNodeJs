@@ -245,9 +245,6 @@ export class MongoRepository extends Repository {
 
   async getCount(query: any): Promise<any> {
     const collection = await this.getCollection();
-    if (query._id) {
-      query._id = new ObjectId(query._id);
-    }
     const session = await MongoHelper.getSession();
     return collection.countDocuments(mapQueryParamsToQueryMongo(query), { session });
   }

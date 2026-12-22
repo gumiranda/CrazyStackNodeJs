@@ -15,11 +15,9 @@ import {
 } from "@/slices/appointment/useCases/validateAvailableTimes";
 import MockDate from "mockdate";
 import { LoadServiceRepository } from "@/slices/service/repositories";
-import { LoadUserRepository } from "@/slices/user/repositories";
 import { LoadOwnerRepository } from "@/slices/owner/repositories";
 import { LoadAvailableTimesRepository } from "@/slices/appointment/repositories";
 import { mock, MockProxy } from "jest-mock-extended";
-import { fakeUserEntity } from "@/slices/user/entities/UserEntity.spec";
 import { fakeOwnerEntity } from "@/slices/owner/entities/OwnerEntity.spec";
 import { fakeServiceEntity } from "@/slices/service/entities/ServiceEntity.spec";
 
@@ -28,16 +26,13 @@ describe("ValidateAvailableTimes", () => {
   let testLoadAvailableTimes: LoadAvailableTimes;
   let loadAvailableTimesRepository: MockProxy<LoadAvailableTimesRepository>;
   let serviceRepository: MockProxy<LoadServiceRepository>;
-  let userRepository: MockProxy<LoadUserRepository>;
   let ownerRepository: MockProxy<LoadOwnerRepository>;
   beforeAll(async () => {
     // The day of the fake appointments: a time in the past is never available
     MockDate.set(new Date("2021-10-14T03:00:00.000Z"));
     loadAvailableTimesRepository = mock();
     serviceRepository = mock();
-    userRepository = mock();
     ownerRepository = mock();
-    userRepository.loadUser.mockResolvedValue(fakeUserEntity);
     ownerRepository.loadOwner.mockResolvedValue(fakeOwnerEntity);
     serviceRepository.loadService.mockResolvedValue(fakeServiceEntity);
     loadAvailableTimesRepository.loadAvailableTimes.mockResolvedValue(
@@ -48,7 +43,6 @@ describe("ValidateAvailableTimes", () => {
     testLoadAvailableTimes = loadAvailableTimes(
       loadAvailableTimesRepository,
       serviceRepository,
-      userRepository,
       ownerRepository
     );
     testInstance = validateAvailableTimes(testLoadAvailableTimes);

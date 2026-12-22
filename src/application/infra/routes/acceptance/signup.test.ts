@@ -1,12 +1,19 @@
 import { compare } from "bcrypt";
-import { makeFastifyInstance } from "@/index";
-import { env, MongoHelper } from "@/application/infra";
+import { env } from "@/application/infra";
 import { makeOutbox, sendMessage } from "@/application/infra/messaging";
 import { newOwnerConsumer } from "@/application/infra/messaging/consumers/OwnerConsumer";
 import { emailConsumer } from "@/application/infra/messaging/consumers/SendEmailVerification";
 import { resendEmailVerificationConsumer } from "@/application/infra/messaging/consumers/ResendEmailVerification";
 import { WooviPaymentGateway } from "@/application/infra/payment/WooviAdapter";
-import { find, makeApi } from "@/application/helpers/mocks/scenario";
+import {
+  Api,
+  change,
+  clear,
+  failOnce,
+  find,
+  makePerson,
+  startApi,
+} from "@/application/helpers/mocks/scenario";
 
 jest.setTimeout(500000);
 
@@ -33,8 +40,8 @@ const consumers = [newOwnerConsumer, emailConsumer, resendEmailVerificationConsu
 const BROKER_DOWN = new Error("connect ECONNREFUSED 127.0.0.1:5672");
 
 describe("Signup", () => {
-  let fastify: any;
-  let api: ReturnType<typeof makeApi>;
+  let api: Api;
+  let stop: () => Promise<void>;
   let sequence = 0;
   const broker = sendMessage as jest.Mock;
   const messages: any[] = [];
@@ -46,21 +53,11 @@ describe("Signup", () => {
   };
   beforeAll(async () => {
     env.appUrl = "https://app.example.com";
-    const client = await MongoHelper.connect(process.env.MONGO_URL as string);
-    fastify = await makeFastifyInstance(client);
-    await fastify.ready();
-    api = makeApi(fastify);
+    ({ api, stop } = await startApi());
   });
-  afterAll(async () => {
-    await fastify.close();
-    await MongoHelper.disconnect();
-  });
+  afterAll(() => stop());
   beforeEach(async () => {
-    const { db } = { db: (await MongoHelper.getCollection("users")).dbName };
-    expect(db).toBe(process.env.MONGO_DB_NAME ?? db);
-    for (const name of ["users", "owner", "outbox", "customer", "subscription", "place"]) {
-      await (await MongoHelper.getCollection(name)).deleteMany({});
-    }
+    await clear("users", "owner", "outbox", "customer", "subscription", "place");
     messages.length = 0;
     // The broker delivers to the real consumer, as the adapters do
     broker.mockReset().mockImplementation(async ({ topic, message }) => {
@@ -99,9 +96,7 @@ describe("Signup", () => {
     });
   const deliver = async () => {
     // Everything that waits is due now
-    await (
-      await MongoHelper.getCollection("outbox")
-    ).updateMany({}, { $set: { nextAttemptAt: new Date(0) } });
+    await change("outbox", {}, { nextAttemptAt: new Date(0) });
     await makeOutbox().deliverPending();
   };
   const lastEmail = () => {
@@ -197,17 +192,10 @@ describe("Signup", () => {
     expect(await find("outbox")).toHaveLength(2);
   });
   test("a failure in the middle should not leave a user behind", async () => {
-    const publish = jest
-      .spyOn(
-        (await MongoHelper.getCollection("outbox")).constructor.prototype,
-        "insertOne"
-      )
-      .mockImplementationOnce(async () => {
-        throw new Error("disk full");
-      });
+    const restore = failOnce("add", "outbox");
     const body = makeBody();
     expect((await signup(body)).status).toBe(500);
-    publish.mockRestore();
+    restore();
     expect(await find("users")).toHaveLength(0);
     expect(await find("outbox")).toHaveLength(0);
     expect((await signup(body)).status).toBe(200);
@@ -249,8 +237,7 @@ describe("Signup", () => {
       const body = makeBody({ role: "client" });
       await signup(body);
       await deliver();
-      const users = await MongoHelper.getCollection("users");
-      await users.updateMany({}, { $set: { tokenExpiresAt: new Date(0).toISOString() } });
+      await change("users", {}, { tokenExpiresAt: new Date(0).toISOString() });
       const expired = lastEmail().link.searchParams.get("token") as string;
       expect((await verify(body.email, expired)).status).toBe(403);
 
@@ -315,8 +302,7 @@ describe("Signup", () => {
       expect(await find("customer")).toHaveLength(1);
     });
     test("a tax ID that belongs to another user should not be shared", async () => {
-      const users = await MongoHelper.getCollection("users");
-      await users.insertOne({ email: "first@example.com", customerID: "taken" });
+      await makePerson("client", { customerID: "taken" });
       gateway.createCustomer.mockResolvedValue({
         error: "Há outro cliente com esses dados",
       });

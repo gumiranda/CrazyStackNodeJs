@@ -31,13 +31,34 @@ export async function connect(): Promise<any> {
   return pool.connect();
 }
 
+const SERIALIZATION_FAILURE = "40001";
+const DEADLOCK = "40P01";
+const MAX_ATTEMPTS = 10;
+
+/**
+ * Same behavior as the MongoDB transactions: everything is read from one snapshot, and when
+ * another transaction changes the same records first, `work` runs again from the beginning.
+ */
 export async function runInPostgresTransaction<T>(work: () => Promise<T>): Promise<T> {
   if (transactionClient.getStore()) {
     return work();
   }
+  for (let attempt = 1; ; attempt++) {
+    try {
+      return await runOnce(work);
+    } catch (error: any) {
+      const lostTheRace = [SERIALIZATION_FAILURE, DEADLOCK].includes(error?.code);
+      if (!lostTheRace || attempt === MAX_ATTEMPTS) {
+        throw error;
+      }
+    }
+  }
+}
+
+async function runOnce<T>(work: () => Promise<T>): Promise<T> {
   const client = await pool.connect();
   try {
-    await client.query("BEGIN");
+    await client.query("BEGIN ISOLATION LEVEL REPEATABLE READ");
     const result = await transactionClient.run(client, work);
     await client.query("COMMIT");
     client.release();
