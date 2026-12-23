@@ -1,12 +1,7 @@
 import MockDate from "mockdate";
 
-import { dayOfWeek, endOfDay, formatISO, startOfDay } from "../dateFns";
 import {
-  addTimeInArray,
-  AddTimeInArrayInput,
   BusinessHoursInput,
-  firstStep,
-  FirstStepInput,
   getArrayTimes,
   GetArrayTimesInput,
   getDateWithCustomHourAndMinutes,
@@ -15,7 +10,6 @@ import {
   GetHoursObjectInput,
   mapBusinessHours,
   queryDateGenerator,
-  secondStep,
 } from "./date";
 
 describe("date tests business rules", () => {
@@ -23,30 +17,10 @@ describe("date tests business rules", () => {
   let mockBusinessHoursInput: BusinessHoursInput;
   let mockGetDateFormatted: GetDateWithCustomHourAndMinutesInput;
   let mockGetArrayTimes: GetArrayTimesInput;
-  let mockFirstStep: FirstStepInput;
-  let mockAddTimeInArray: AddTimeInArrayInput;
   beforeAll(async () => {
     MockDate.set(new Date());
   });
   beforeEach(async () => {
-    mockAddTimeInArray = {
-      initDate: new Date(2021, 10, 10, 11, 0, 0),
-      endDate: new Date(2021, 10, 10, 11, 30, 0),
-      dateQuery: new Date(2021, 10, 10, 0, 0, 0),
-      array: [],
-    };
-    mockFirstStep = {
-      hourStart: new Date(2021, 10, 10, 13, 0, 0),
-      hourEnd: new Date(2021, 10, 10, 21, 30, 0),
-      hourLunchStart: null,
-      hourLunchEnd: null,
-      haveLunchTime: false,
-      initDate: new Date(2021, 10, 10, 14, 0, 0).toISOString() as any,
-      endDate: new Date(2021, 10, 10, 15, 30, 0).toISOString() as any,
-      haveOnlyOneAppointment: false,
-      dateQuery: new Date(2021, 10, 10, 3, 0),
-      timeAvailableProfessional: [],
-    };
     const infoOwner = {
       hourStart1: "8:00",
       hourEnd1: "18:00",
@@ -88,11 +62,15 @@ describe("date tests business rules", () => {
         saturday3: true,
       },
     };
-    mockGetDateFormatted = { hours: 8, minutes: 0, date: new Date(2021, 10, 10) };
+    mockGetDateFormatted = {
+      hours: 8,
+      minutes: 0,
+      date: new Date("2021-11-10T03:00:00.000Z"),
+    };
     mockBusinessHoursInput = {
       infoOwner,
       dayOfWeekFound: "monday",
-      dateQuery: new Date(2021, 10, 10),
+      dateQuery: new Date("2021-11-10T03:00:00.000Z"),
     };
     mockHoursObject = {
       hourStart1: "8:00",
@@ -141,7 +119,7 @@ describe("date tests business rules", () => {
     mockGetArrayTimes = {
       infoOwner,
       dayOfWeekFound: "monday",
-      dateQuery: new Date(2021, 10, 10),
+      dateQuery: new Date("2021-11-10T03:00:00.000Z"),
       duration: 30,
       appointments: [],
     };
@@ -331,32 +309,6 @@ describe("date tests business rules", () => {
       hourStart: new Date("2021-11-10T11:00:00.000Z"),
       haveLunchTime: false,
     });
-  });
-  test("addTimeInArray function", async () => {
-    addTimeInArray(mockAddTimeInArray);
-    expect(mockAddTimeInArray.array).toStrictEqual([
-      {
-        initDate: new Date("2021-11-10T14:00:00.000Z"),
-        endDate: new Date("2021-11-10T14:30:00.000Z"),
-      },
-    ]);
-  });
-  test("addTimeInArray function when i pass date as string", async () => {
-    addTimeInArray({
-      ...mockAddTimeInArray,
-      initDate: new Date(2021, 10, 10, 11, 0, 0).toISOString(),
-      endDate: new Date(2021, 10, 10, 11, 30, 0).toISOString(),
-    });
-    expect(mockAddTimeInArray.array).toStrictEqual([
-      {
-        initDate: "2021-11-10T14:00:00.000Z",
-        endDate: "2021-11-10T14:30:00.000Z",
-      },
-    ]);
-  });
-  test("addTimeInArray function with null as parameters", async () => {
-    addTimeInArray(null as any);
-    expect(mockAddTimeInArray.array).toStrictEqual([]);
   });
   test("getArrayTimes function with have lunch time", async () => {
     expect(getArrayTimes(mockGetArrayTimes)).toEqual({
@@ -559,300 +511,113 @@ describe("date tests business rules", () => {
       timeAvailableProfessional: [],
     });
   });
-  test("firstStep function", async () => {
-    firstStep(mockFirstStep);
-    expect(mockFirstStep.timeAvailableProfessional).toStrictEqual([
-      {
-        endDate: new Date("2021-11-10T17:00:00.000Z"),
-        initDate: new Date("2021-11-10T16:00:00.000Z"),
-      },
-    ]);
-  });
-  test("firstStep function when i pass null", async () => {
-    firstStep(null as any);
-    expect(mockFirstStep.timeAvailableProfessional).toStrictEqual([]);
-  });
-  test("firstStep function with one appointment", async () => {
-    firstStep({ ...mockFirstStep, haveOnlyOneAppointment: true });
-    expect(mockFirstStep.timeAvailableProfessional).toStrictEqual([
-      {
-        endDate: new Date("2021-11-10T17:00:00.000Z"),
-        initDate: new Date("2021-11-10T16:00:00.000Z"),
-      },
-      {
-        endDate: new Date("2021-11-11T00:30:00.000Z"),
-        initDate: new Date("2021-11-10T18:30:00.000Z"),
-      },
-    ]);
-  });
-  test("firstStep function when i have lunch time and appointment inside first half", async () => {
-    const mockFirstStepCustom = {
-      hourStart: new Date(2021, 10, 10, 8, 0, 0), //11:00
-      hourEnd: new Date(2021, 10, 10, 19, 0, 0), //22:00
-      hourLunchStart: new Date(2021, 10, 10, 11, 0, 0), //14:00
-      hourLunchEnd: new Date(2021, 10, 10, 12, 0, 0), //15:00
-      haveLunchTime: true,
-      initDate: new Date(2021, 10, 10, 9, 0, 0).toISOString() as any, //12:00
-      endDate: new Date(2021, 10, 10, 9, 30, 0).toISOString() as any, //12:30
-      haveOnlyOneAppointment: false,
-      dateQuery: new Date(2021, 10, 10, 3, 0),
-      timeAvailableProfessional: [],
+  describe("free time of the professional", () => {
+    const at = (time: string) => `2021-11-10T${time}:00.000Z`;
+    const noLunch = { hourStart1: "10:00", hourEnd1: "18:30" };
+    const lunch = {
+      hourStart1: "8:00",
+      hourEnd1: "19:00",
+      hourLunchStart1: "11:00",
+      hourLunchEnd1: "12:00",
     };
-    firstStep(mockFirstStepCustom);
-    expect(mockFirstStepCustom.timeAvailableProfessional).toStrictEqual([
-      {
-        endDate: new Date("2021-11-10T12:00:00.000Z"),
-        initDate: new Date("2021-11-10T11:00:00.000Z"),
-      },
-    ]);
-  });
-  test("firstStep function when i have lunch time and appointment inside first half with haveOnlyOneAppointment === true", async () => {
-    const mockFirstStepCustom = {
-      hourStart: new Date(2021, 10, 10, 8, 0, 0), //11:00
-      hourEnd: new Date(2021, 10, 10, 19, 0, 0), //22:00
-      hourLunchStart: new Date(2021, 10, 10, 11, 0, 0), //14:00
-      hourLunchEnd: new Date(2021, 10, 10, 12, 0, 0), //15:00
-      haveLunchTime: true,
-      initDate: new Date(2021, 10, 10, 9, 0, 0).toISOString() as any, //12:00
-      endDate: new Date(2021, 10, 10, 9, 30, 0).toISOString() as any, //12:30
-      haveOnlyOneAppointment: true,
-      dateQuery: new Date(2021, 10, 10, 3, 0),
-      timeAvailableProfessional: [],
-    };
-    firstStep(mockFirstStepCustom);
-    expect(mockFirstStepCustom.timeAvailableProfessional).toStrictEqual([
-      {
-        endDate: new Date("2021-11-10T12:00:00.000Z"),
-        initDate: new Date("2021-11-10T11:00:00.000Z"),
-      },
-      {
-        endDate: new Date("2021-11-10T14:00:00.000Z"),
-        initDate: new Date("2021-11-10T12:30:00.000Z"),
-      },
-      {
-        endDate: new Date("2021-11-10T22:00:00.000Z"),
-        initDate: new Date("2021-11-10T15:00:00.000Z"),
-      },
-    ]);
-  });
-  test("firstStep function when i have lunch time and appointment inside second half", async () => {
-    const mockFirstStepCustom = {
-      hourStart: new Date(2021, 10, 10, 8, 0, 0), //11:00
-      hourEnd: new Date(2021, 10, 10, 19, 0, 0), //22:00
-      hourLunchStart: new Date(2021, 10, 10, 11, 0, 0), //14:00
-      hourLunchEnd: new Date(2021, 10, 10, 12, 0, 0), //15:00
-      haveLunchTime: true,
-      initDate: new Date(2021, 10, 10, 13, 0, 0).toISOString() as any, //16:00
-      endDate: new Date(2021, 10, 10, 14, 30, 0).toISOString() as any, //17:30
-      haveOnlyOneAppointment: false,
-      dateQuery: new Date(2021, 10, 10, 3, 0),
-      timeAvailableProfessional: [],
-    };
-    firstStep(mockFirstStepCustom);
-    expect(mockFirstStepCustom.timeAvailableProfessional).toStrictEqual([
-      {
-        endDate: new Date("2021-11-10T14:00:00.000Z"),
-        initDate: new Date("2021-11-10T11:00:00.000Z"),
-      },
-      {
-        endDate: new Date("2021-11-10T16:00:00.000Z"),
-        initDate: new Date("2021-11-10T15:00:00.000Z"),
-      },
-    ]);
-  });
-  test("firstStep function when i have lunch time and appointment inside second half and haveOnlyOneAppointment === true", async () => {
-    const mockFirstStepCustom = {
-      hourStart: new Date(2021, 10, 10, 8, 0, 0), //11:00
-      hourEnd: new Date(2021, 10, 10, 19, 0, 0), //22:00
-      hourLunchStart: new Date(2021, 10, 10, 11, 0, 0), //14:00
-      hourLunchEnd: new Date(2021, 10, 10, 12, 0, 0), //15:00
-      haveLunchTime: true,
-      initDate: new Date(2021, 10, 10, 13, 0, 0).toISOString() as any, //16:00
-      endDate: new Date(2021, 10, 10, 14, 30, 0).toISOString() as any, //17:30
-      haveOnlyOneAppointment: true,
-      dateQuery: new Date(2021, 10, 10, 3, 0),
-      timeAvailableProfessional: [],
-    };
-    firstStep(mockFirstStepCustom);
-    expect(mockFirstStepCustom.timeAvailableProfessional).toStrictEqual([
-      {
-        endDate: new Date("2021-11-10T14:00:00.000Z"),
-        initDate: new Date("2021-11-10T11:00:00.000Z"),
-      },
-      {
-        endDate: new Date("2021-11-10T16:00:00.000Z"),
-        initDate: new Date("2021-11-10T15:00:00.000Z"),
-      },
-      {
-        endDate: new Date("2021-11-10T22:00:00.000Z"),
-        initDate: new Date("2021-11-10T17:30:00.000Z"),
-      },
-    ]);
-  });
-  test("secondStep function with appointments with 2 appointments inside first half", async () => {
-    const mockSecondStepCustom = {
-      hourStart: new Date(2021, 10, 10, 8, 0, 0), //11:00
-      hourEnd: new Date(2021, 10, 10, 19, 0, 0), //22:00
-      hourLunchStart: new Date(2021, 10, 10, 11, 0, 0), //14:00
-      hourLunchEnd: new Date(2021, 10, 10, 12, 0, 0), //15:00
-      haveLunchTime: true,
-      haveOnlyOneAppointment: false,
-      dateQuery: new Date(2021, 10, 10, 3, 0),
-      timeAvailableProfessional: [],
-      appointments: [
-        {
-          initDate: "2021-11-10T11:00:00.000Z",
-          endDate: "2021-11-10T11:30:00.000Z",
-        },
-        {
-          initDate: "2021-11-10T11:30:00.000Z",
-          endDate: "2021-11-10T12:00:00.000Z",
-        },
+    // The hours are of the salon (UTC-3); the appointments and the answer are in UTC
+    test.each([
+      [
+        "one appointment, no lunch",
+        noLunch,
+        [["14:00", "15:30"]],
+        [
+          ["13:00", "14:00"],
+          ["15:30", "21:30"],
+        ],
       ],
-    };
-    secondStep(mockSecondStepCustom);
-    expect(mockSecondStepCustom.timeAvailableProfessional).toStrictEqual([
-      {
-        endDate: new Date("2021-11-10T14:00:00.000Z"),
-        initDate: new Date("2021-11-10T12:00:00.000Z"),
-      },
-      {
-        endDate: new Date("2021-11-10T22:00:00.000Z"),
-        initDate: new Date("2021-11-10T15:00:00.000Z"),
-      },
-    ]);
-  });
-  test("secondStep function when i pass null", async () => {
-    const mockSecondStepCustom = {
-      hourStart: new Date(2021, 10, 10, 8, 0, 0), //11:00
-      hourEnd: new Date(2021, 10, 10, 19, 0, 0), //22:00
-      hourLunchStart: new Date(2021, 10, 10, 11, 0, 0), //14:00
-      hourLunchEnd: new Date(2021, 10, 10, 12, 0, 0), //15:00
-      haveLunchTime: true,
-      haveOnlyOneAppointment: false,
-      dateQuery: new Date(2021, 10, 10, 3, 0),
-      timeAvailableProfessional: [],
-      appointments: [
-        {
-          initDate: "2021-11-10T11:00:00.000Z",
-          endDate: "2021-11-10T11:30:00.000Z",
-        },
-        {
-          initDate: "2021-11-10T11:30:00.000Z",
-          endDate: "2021-11-10T12:00:00.000Z",
-        },
+      [
+        "one appointment in the first half",
+        lunch,
+        [["12:00", "12:30"]],
+        [
+          ["11:00", "12:00"],
+          ["12:30", "14:00"],
+          ["15:00", "22:00"],
+        ],
       ],
-    };
-    secondStep(null as any);
-    expect(mockSecondStepCustom.timeAvailableProfessional).toStrictEqual([]);
-  });
-  test("secondStep function with appointments with 1 appointments inside first half and 1 appointment inside second half", async () => {
-    const mockSecondStepCustom = {
-      hourStart: new Date(2021, 10, 10, 8, 0, 0), //11:00
-      hourEnd: new Date(2021, 10, 10, 19, 0, 0), //22:00
-      hourLunchStart: new Date(2021, 10, 10, 11, 0, 0), //14:00
-      hourLunchEnd: new Date(2021, 10, 10, 12, 0, 0), //15:00
-      haveLunchTime: true,
-      haveOnlyOneAppointment: false,
-      dateQuery: new Date(2021, 10, 10, 3, 0),
-      timeAvailableProfessional: [],
-      appointments: [
-        {
-          initDate: "2021-11-10T11:00:00.000Z",
-          endDate: "2021-11-10T12:30:00.000Z",
-        },
-        {
-          initDate: "2021-11-10T15:30:00.000Z",
-          endDate: "2021-11-10T16:00:00.000Z",
-        },
+      [
+        "one appointment in the second half",
+        lunch,
+        [["16:00", "17:30"]],
+        [
+          ["11:00", "14:00"],
+          ["15:00", "16:00"],
+          ["17:30", "22:00"],
+        ],
       ],
-    };
-    secondStep(mockSecondStepCustom);
-    expect(mockSecondStepCustom.timeAvailableProfessional).toStrictEqual([
-      {
-        endDate: new Date("2021-11-10T14:00:00.000Z"),
-        initDate: new Date("2021-11-10T12:30:00.000Z"),
-      },
-      {
-        endDate: new Date("2021-11-10T15:30:00.000Z"),
-        initDate: new Date("2021-11-10T15:00:00.000Z"),
-      },
-      {
-        endDate: new Date("2021-11-10T22:00:00.000Z"),
-        initDate: new Date("2021-11-10T16:00:00.000Z"),
-      },
-    ]);
-  });
-  test("secondStep function with appointments with 2 appointments inside second half", async () => {
-    const mockSecondStepCustom = {
-      hourStart: new Date(2021, 10, 10, 8, 0, 0), //11:00
-      hourEnd: new Date(2021, 10, 10, 19, 0, 0), //22:00
-      hourLunchStart: new Date(2021, 10, 10, 11, 0, 0), //14:00
-      hourLunchEnd: new Date(2021, 10, 10, 12, 0, 0), //15:00
-      haveLunchTime: true,
-      haveOnlyOneAppointment: false,
-      dateQuery: new Date(2021, 10, 10, 3, 0),
-      timeAvailableProfessional: [],
-      appointments: [
-        {
-          initDate: "2021-11-10T11:00:00.000Z",
-          endDate: "2021-11-10T12:30:00.000Z",
-        },
-        {
-          initDate: "2021-11-10T15:30:00.000Z",
-          endDate: "2021-11-10T16:00:00.000Z",
-        },
-        {
-          initDate: "2021-11-10T16:00:00.000Z",
-          endDate: "2021-11-10T17:00:00.000Z",
-        },
+      [
+        "two appointments in the first half, from the opening",
+        lunch,
+        [
+          ["11:00", "11:30"],
+          ["11:30", "12:00"],
+        ],
+        [
+          ["12:00", "14:00"],
+          ["15:00", "22:00"],
+        ],
       ],
-    };
-    secondStep(mockSecondStepCustom);
-    expect(mockSecondStepCustom.timeAvailableProfessional).toStrictEqual([
-      {
-        endDate: new Date("2021-11-10T14:00:00.000Z"),
-        initDate: new Date("2021-11-10T12:30:00.000Z"),
-      },
-      {
-        endDate: new Date("2021-11-10T15:30:00.000Z"),
-        initDate: new Date("2021-11-10T15:00:00.000Z"),
-      },
-      {
-        endDate: new Date("2021-11-10T22:00:00.000Z"),
-        initDate: new Date("2021-11-10T17:00:00.000Z"),
-      },
-    ]);
-  });
-
-  test("secondStep function without lunch time", async () => {
-    const mockSecondStepCustom = {
-      hourStart: new Date(2021, 10, 10, 8, 0, 0), //11:00
-      hourEnd: new Date(2021, 10, 10, 19, 0, 0), //22:00
-      hourLunchStart: null,
-      hourLunchEnd: null,
-      haveLunchTime: false,
-      haveOnlyOneAppointment: false,
-      dateQuery: new Date(2021, 10, 10, 0, 0),
-      timeAvailableProfessional: [],
-      appointments: [
-        {
-          initDate: "2021-11-10T15:30:00.000Z",
-          endDate: "2021-11-10T16:00:00.000Z",
-        },
-        {
-          initDate: "2021-11-10T16:00:00.000Z",
-          endDate: "2021-11-10T17:00:00.000Z",
-        },
+      [
+        "one appointment in each half",
+        lunch,
+        [
+          ["11:00", "12:30"],
+          ["15:30", "16:00"],
+        ],
+        [
+          ["12:30", "14:00"],
+          ["15:00", "15:30"],
+          ["16:00", "22:00"],
+        ],
       ],
-    };
-    secondStep(mockSecondStepCustom);
-    expect(mockSecondStepCustom.timeAvailableProfessional).toStrictEqual([
-      {
-        endDate: new Date("2021-11-10T22:00:00.000Z"),
-        initDate: new Date("2021-11-10T17:00:00.000Z"),
-      },
-    ]);
+      [
+        "one in the first half and two in the second",
+        lunch,
+        [
+          ["11:00", "12:30"],
+          ["15:30", "16:00"],
+          ["16:00", "17:00"],
+        ],
+        [
+          ["12:30", "14:00"],
+          ["15:00", "15:30"],
+          ["17:00", "22:00"],
+        ],
+      ],
+      [
+        "two appointments in a row, no lunch",
+        { hourStart1: "8:00", hourEnd1: "19:00" },
+        [
+          ["15:30", "16:00"],
+          ["16:00", "17:00"],
+        ],
+        [
+          ["11:00", "15:30"],
+          ["17:00", "22:00"],
+        ],
+      ],
+    ])("%s", (_name, hours, booked, free) => {
+      const { timeAvailableProfessional } = getArrayTimes({
+        ...mockGetArrayTimes,
+        infoOwner: { days1: { monday1: true }, ...hours },
+        appointments: booked.map(([init, end]) => ({
+          initDate: at(init),
+          endDate: at(end),
+        })),
+      });
+      expect(timeAvailableProfessional).toStrictEqual(
+        free.map(([init, end]) => ({
+          initDate: new Date(at(init)),
+          endDate: new Date(at(end)),
+        }))
+      );
+    });
   });
   test("getArrayTimes function with firstStep and secondStep with appointments array with unique appointment insideFirstHalf with lunch time", async () => {
     const infoOwnerAux = {
@@ -891,7 +656,7 @@ describe("date tests business rules", () => {
     const mockCustomGetArrayTimes = {
       infoOwner: infoOwnerAux,
       dayOfWeekFound: "friday",
-      dateQuery: new Date(2021, 9, 14, 3, 0),
+      dateQuery: new Date("2021-10-14T06:00:00.000Z"),
       duration: 30,
       appointments: [
         {
@@ -1024,7 +789,7 @@ describe("date tests business rules", () => {
     const mockCustomGetArrayTimes2 = {
       infoOwner: infoOwnerAux2,
       dayOfWeekFound: "friday",
-      dateQuery: new Date(2021, 9, 14, 3, 0),
+      dateQuery: new Date("2021-10-14T06:00:00.000Z"),
       duration: 30,
       appointments: [
         {
@@ -1127,20 +892,24 @@ describe("date tests business rules", () => {
   test("testing queryDateGenerator function when date passed is after today", () => {
     const dateTest = queryDateGenerator("2099-09-18T10:00:00.000Z");
     expect(dateTest).toEqual({
-      dateQuery: startOfDay(new Date("2099-09-18T10:00:00.000Z")),
+      dateQuery: new Date("2099-09-18T03:00:00.000Z"),
       dayOfWeekFound: "friday",
       endDay: "2099-09-18T23:59:59-03:00",
       initDay: "2099-09-18T00:00:00-03:00",
     });
   });
   test("testing queryDateGenerator function when date passed is today", () => {
-    const date = new Date().setMilliseconds(0);
-    const dateTest = queryDateGenerator(formatISO(date));
-    expect(dateTest).toEqual({
-      dateQuery: new Date(date),
-      dayOfWeekFound: dayOfWeek(new Date()),
-      endDay: formatISO(endOfDay(new Date())),
-      initDay: formatISO(startOfDay(new Date())),
-    });
+    const now = new Date();
+    MockDate.set(new Date("2099-09-18T10:00:00.500Z"));
+    // The client may send any instant of the day: what counts is from now on
+    for (const date of ["2099-09-18T03:00:00.000Z", "2099-09-18T10:00:00.000Z"]) {
+      expect(queryDateGenerator(date)).toEqual({
+        dateQuery: new Date("2099-09-18T10:00:00.500Z"),
+        dayOfWeekFound: "friday",
+        endDay: "2099-09-18T23:59:59-03:00",
+        initDay: "2099-09-18T00:00:00-03:00",
+      });
+    }
+    MockDate.set(now);
   });
 });

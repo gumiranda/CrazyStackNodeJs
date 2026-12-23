@@ -85,6 +85,85 @@ describe("Bookings", () => {
     expect(statuses.sort()).toEqual([CONFIRMED, UNAVAILABLE]);
     expect(await active()).toHaveLength(1);
   });
+  test("a booking shorter than the service should not be accepted", async () => {
+    // The service takes 60 minutes: the rest of it would be sold to someone else
+    const other = await makeClient(salon);
+    expect(await confirm(await ask(other, "12:00", "13:00"))).toBe(CONFIRMED);
+    for (const [init, end] of [
+      ["14:00", "14:05"],
+      ["13:00", "13:59"],
+    ]) {
+      const body = requestBody(salon, client, init, end);
+      const { status, data } = await api(client, "POST", "/request/add", body);
+      expect({ status, message: data.message }).toEqual({
+        status: 409,
+        message: "Horário indisponível",
+      });
+    }
+    expect(await find("request", { clientUserId: client._id })).toHaveLength(0);
+    expect(await active()).toHaveLength(1);
+  });
+  test("a double click should ask only once", async () => {
+    const other = await makeClient(salon);
+    const ids = await Promise.all(
+      Array.from({ length: 5 }, () => ask(client, "12:00", "13:00"))
+    );
+    expect(new Set(ids).size).toBe(1);
+    expect(await find("request", { clientUserId: client._id })).toHaveLength(1);
+    // Another person, or another time, is another request
+    expect(await ask(other, "12:00", "13:00")).not.toBe(ids[0]);
+    expect(await ask(client, "13:00", "14:00")).not.toBe(ids[0]);
+
+    // After the answer, the same time can be asked again
+    expect((await update(salon.owner, ids[0], { status: UNAVAILABLE })).status).toBe(200);
+    expect(await ask(client, "12:00", "13:00")).not.toBe(ids[0]);
+  });
+  test("only the salon should confirm what the client asked for", async () => {
+    const id = await ask(client, "12:00", "13:00");
+    expect((await update(client, id, { status: CONFIRMED })).status).toBe(403);
+    expect(await statusOf(id)).toBe(0);
+    expect(await active()).toHaveLength(0);
+    expect(await confirm(id)).toBe(CONFIRMED);
+
+    // The same for the new time that the client proposes
+    const moved = { status: 6, initDate: at("15:00"), endDate: at("16:00") };
+    expect((await update(client, id, moved)).status).toBe(200);
+    expect((await update(client, id, { status: 7 })).status).toBe(403);
+    expect(await active()).toHaveLength(0);
+    expect((await update(salon.owner, id, { status: 7 })).status).toBe(200);
+    expect(await active()).toHaveLength(1);
+  });
+  test("a client that accepts a new time should not change it", async () => {
+    const id = await ask(client, "12:00", "13:00");
+    expect(await confirm(id)).toBe(CONFIRMED);
+    const moved = { status: 5, initDate: at("15:00"), endDate: at("16:00") };
+    expect((await update(salon.owner, id, moved)).status).toBe(200);
+    const answer = { status: 7, initDate: at("20:00"), endDate: at("21:00") };
+    expect((await update(client, id, answer)).status).toBe(200);
+    const [appointment] = await active();
+    expect(new Date(appointment.initDate).toISOString()).toBe(at("15:00"));
+  });
+  test("a booking that changed its time can still be cancelled, by both sides", async () => {
+    const reschedule = { initDate: at("15:00"), endDate: at("16:00") };
+    for (const [person, status] of [
+      [client, CANCELLED_BY_CLIENT],
+      [salon.owner, CANCELLED_BY_SALON],
+    ] as const) {
+      const id = await ask(client, "12:00", "13:00");
+      expect(await confirm(id)).toBe(CONFIRMED);
+      expect((await update(client, id, { status: 6, ...reschedule })).status).toBe(200);
+      expect((await update(salon.owner, id, { status: 7 })).status).toBe(200);
+      expect(await active()).toHaveLength(1);
+      expect((await update(person, id, { status })).data.status).toBe(status);
+      expect(await active()).toHaveLength(0);
+    }
+    // Who asked for another time can give up before the salon answers
+    const id = await ask(client, "12:00", "13:00");
+    expect((await update(client, id, { status: 6, ...reschedule })).status).toBe(200);
+    expect((await update(client, id, { status: 3 })).data.status).toBe(3);
+    expect((await update(salon.owner, id, { status: 7 })).status).toBe(409);
+    expect(await active()).toHaveLength(0);
+  });
   test("one appointment can start when the other ends", async () => {
     const other = await makeClient(salon);
     const ids = [

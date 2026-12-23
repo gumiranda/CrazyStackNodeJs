@@ -1,3 +1,4 @@
+import { hashToken } from "@/application/helpers/utils/generateToken";
 import MockDate from "mockdate";
 import {
   addDays,
@@ -5,7 +6,6 @@ import {
   badRequest,
   forbidden,
   ok,
-  unauthorized,
   Validation,
 } from "@/application/helpers";
 import { MockProxy, mock } from "jest-mock-extended";
@@ -70,9 +70,9 @@ describe("LoginController", () => {
     expect(addAccount).toHaveBeenCalledWith({
       createdById: fakeUserEntity?._id,
       name: fakeUserEntity?.name,
-      refreshToken: "fakeRefreshToken",
+      refreshToken: hashToken("fakeRefreshToken"),
       active: true,
-      expiresAt: addDays(new Date(), 1),
+      expiresAt: addDays(new Date(), 30),
     });
     expect(addAccount).toHaveBeenCalledTimes(1);
   });
@@ -96,9 +96,9 @@ describe("LoginController", () => {
     const httpResponse = await testInstance.execute({ body: fakeUserEntity });
     expect(httpResponse).toEqual(forbidden(new EmailInUseError()));
   });
-  test("should return unauthorized if token is null", async () => {
+  test("should return the same forbidden if the password is wrong", async () => {
     authentication.auth.mockResolvedValueOnce(null);
     const httpResponse = await testInstance.execute({ body: fakeUserEntity });
-    expect(httpResponse).toEqual(unauthorized());
+    expect(httpResponse).toEqual(forbidden(new EmailInUseError()));
   });
 });

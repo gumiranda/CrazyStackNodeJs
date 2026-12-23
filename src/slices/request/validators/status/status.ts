@@ -70,9 +70,11 @@ export const statusIsValid = (statusIsValidInput: StatusIsValidInput): boolean =
 export const getValidStatusForNewStatus = (newStatus: number): number[] => {
   switch (newStatus) {
     case 1:
+      return [0, 1];
+    // Also while a new time is being agreed, and after it was
     case 2:
     case 3:
-      return [0, 1];
+      return [0, 1, 5, 6, 7];
     case 5:
     case 6:
       return [0, 1, 2, 3, 4, 7];

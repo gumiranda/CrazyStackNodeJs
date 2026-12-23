@@ -4,8 +4,10 @@ import { MockProxy, mock } from "jest-mock-extended";
 import { AddAppointmentController } from "./addAppointmentController";
 import { fakeAppointmentEntity } from "@/slices/appointment/entities/AppointmentEntity.spec";
 import { Controller } from "@/application/infra/contracts";
-import { MissingParamError } from "@/application/errors";
+import { AccessDeniedError, MissingParamError } from "@/application/errors";
 import { fakeUserEntity } from "@/slices/user/entities/UserEntity.spec";
+
+const userLogged = { role: "owner", ownerId: fakeAppointmentEntity?.ownerId };
 
 describe("AddAppointmentController", () => {
   let testInstance: AddAppointmentController;
@@ -38,7 +40,7 @@ describe("AddAppointmentController", () => {
     expect(testInstance).toBeInstanceOf(Controller);
   });
   test("should call validation with correct params", async () => {
-    await testInstance.execute({ body: fakeAppointmentEntity });
+    await testInstance.execute({ body: fakeAppointmentEntity, userLogged });
     expect(validation.validate).toHaveBeenCalledWith(fakeAppointmentEntity);
     expect(validation.validate).toHaveBeenCalledTimes(1);
   });
@@ -46,6 +48,7 @@ describe("AddAppointmentController", () => {
     const result = await testInstance.execute({
       body: fakeAppointmentEntity,
       userId: fakeUserEntity?._id,
+      userLogged,
     });
     expect(result).toEqual(
       ok({
@@ -64,6 +67,7 @@ describe("AddAppointmentController", () => {
     const result = await testInstance.execute({
       body: fakeAppointmentEntity,
       userId: fakeUserEntity?._id,
+      userLogged,
     });
     expect(result).toEqual(badRequest([]));
     expect(validateAvailableTimes).toHaveBeenCalledWith({
@@ -81,6 +85,7 @@ describe("AddAppointmentController", () => {
     const result = testInstance.execute({
       body: fakeAppointmentEntity,
       userId: fakeUserEntity?._id,
+      userLogged,
     });
     await expect(result).rejects.toThrow(new Error("error"));
   });
@@ -88,5 +93,14 @@ describe("AddAppointmentController", () => {
     validation.validate.mockReturnValueOnce([new MissingParamError("name")]);
     const httpResponse = await testInstance.execute({ body: fakeAppointmentEntity });
     expect(httpResponse).toEqual(badRequest([new MissingParamError("name")]));
+  });
+  test("should refuse the agenda of another salon", async () => {
+    const result = testInstance.execute({
+      body: fakeAppointmentEntity,
+      userId: fakeUserEntity?._id,
+      userLogged: { role: "owner", ownerId: "another" },
+    });
+    await expect(result).rejects.toThrow(AccessDeniedError);
+    expect(addAppointment).not.toHaveBeenCalled();
   });
 });

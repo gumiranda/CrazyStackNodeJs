@@ -15,6 +15,7 @@ import {
 import { newOwnerConsumer } from "./application/infra/messaging/consumers/OwnerConsumer";
 import { closePool } from "./application/infra/database/postgres";
 import { startMessaging } from "./application/infra/messaging";
+import { makeExpireRequestsFactory } from "./slices/request/useCases";
 import { errorResponse } from "./application/helpers";
 import { describeError } from "./application/helpers/utils/describeError";
 import fastifySwagger from "@fastify/swagger";
@@ -118,9 +119,11 @@ export const makeFastifyInstance = async (externalMongoClient: any) => {
       },
     });
 
-    fastify.register(fastifySwaggerUI, {
-      routePrefix: "/docs",
-    });
+    if (env.environment !== "production") {
+      fastify.register(fastifySwaggerUI, {
+        routePrefix: "/docs",
+      });
+    }
     for (const route of routes) {
       fastify.register(route, { prefix: "/api" });
     }
@@ -131,7 +134,9 @@ export const makeFastifyInstance = async (externalMongoClient: any) => {
     process.exit(1);
   }
 };
+const EXPIRATION_INTERVAL = 60 * 1000;
 let messaging: ReturnType<typeof startMessaging> | null = null;
+let expirationTimer: NodeJS.Timeout | undefined;
 const report = (text: string) => (error: any) =>
   console.error(`${text}:`, describeError(error));
 // Run the server!
@@ -153,6 +158,7 @@ const start = async () => {
       console.log("O pai ta on");
     });
     gracefulServer.on(GracefulServer.SHUTTING_DOWN, () => {
+      clearInterval(expirationTimer);
       (messaging?.stop() ?? Promise.resolve())
         .catch(report("Error disconnecting the broker"))
         .then(closePool)
@@ -168,6 +174,12 @@ const start = async () => {
     gracefulServer.setReady();
     fastifyInstance.swagger();
     messaging = startMessaging(brokerMessagingConsumers);
+    const expireRequests = makeExpireRequestsFactory();
+    // Safe with several instances: each request only leaves the waiting status once
+    expirationTimer = setInterval(
+      () => expireRequests().catch(report("Error expiring the requests")),
+      EXPIRATION_INTERVAL
+    );
   } catch (err) {
     report("The API could not start")(err);
     await closePool();

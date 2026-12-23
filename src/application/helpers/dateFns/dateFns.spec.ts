@@ -9,9 +9,7 @@ import {
   formatISO,
   startOfDay,
   parseISO,
-  intervalsOverlapping,
   eachHourInterval,
-  eachMinuteOfInterval,
   setMinutes,
   setHours,
   setMili,
@@ -25,7 +23,6 @@ import {
   isAfter,
   cloneDate,
   isBefore,
-  trataTimezone,
   isToday,
 } from "./dateFns";
 import MockDate from "mockdate";
@@ -78,120 +75,12 @@ describe("dateFns functions", () => {
     const dateTest = startOfDay(new Date());
     expect(dateTest).toEqual(todayParseISO);
   });
-  test("intervalsOverlapping function", () => {
-    expect(
-      intervalsOverlapping(
-        parseISO(formatISO(new Date(2021, 9, 11))),
-        parseISO(formatISO(new Date(2021, 9, 12))),
-        parseISO(formatISO(new Date(2021, 8, 10))),
-        parseISO(formatISO(new Date(2021, 10, 10)))
-      )
-    ).toBe(true);
-  });
-  test("intervalsOverlapping function first if", () => {
-    expect(
-      intervalsOverlapping(
-        parseISO(formatISO(new Date(2022, 2, 11))),
-        parseISO(formatISO(new Date(2021, 9, 12))),
-        parseISO(formatISO(new Date(2021, 8, 10))),
-        parseISO(formatISO(new Date(2021, 10, 10)))
-      )
-    ).toBe(false);
-  });
-  test("intervalsOverlapping function in ISO Format", () => {
-    expect(
-      intervalsOverlapping(
-        formatISO(new Date(2021, 9, 11)),
-        formatISO(new Date(2021, 9, 12)),
-        formatISO(new Date(2021, 8, 10)),
-        formatISO(new Date(2021, 10, 10))
-      )
-    ).toBe(true);
-  });
   test("eachHourInterval function in ISO Format", () => {
     const dateTest = eachHourInterval(new Date(2021, 9, 11), new Date(2021, 9, 14), {
       step: 1,
     });
     expect(dateTest).toBeTruthy();
     expect(dateTest.length).toBe(73);
-  });
-  test("eachMinuteOfInterval function with step 39 minutes", () => {
-    const dateTest = eachMinuteOfInterval(
-      { start: new Date(2021, 9, 11), end: new Date(2021, 9, 12) },
-      {
-        step: 39,
-      }
-    );
-    expect(dateTest).toBeTruthy();
-    expect(dateTest.length).toBe(37);
-  });
-  test("eachMinuteOfInterval function with step -1 minute", () => {
-    let response;
-    try {
-      response = eachMinuteOfInterval(
-        { start: new Date(2021, 9, 11), end: new Date(2021, 9, 12) },
-        {
-          step: -1,
-        }
-      );
-    } catch (e: any) {
-      response = e.toString();
-    }
-    expect(response).toBe("Error: Step must be a number greater than 0");
-  });
-  test("eachMinuteOfInterval function with start greater end", () => {
-    let response;
-    try {
-      response = eachMinuteOfInterval(
-        { start: new Date(2021, 9, 13), end: new Date(2021, 9, 12) },
-        {
-          step: 10,
-        }
-      );
-    } catch (e: any) {
-      response = e.toString();
-    }
-    expect(response).toBe("Error: Start date is after end date");
-  });
-  test("eachMinuteOfInterval function with step 122 minutes", () => {
-    const dateTest = eachMinuteOfInterval(
-      { start: new Date(2021, 9, 11), end: new Date(2021, 9, 12) },
-      {
-        step: 122,
-      }
-    );
-    expect(dateTest).toBeTruthy();
-    expect(dateTest.length).toBe(12);
-  });
-  test("eachMinuteOfInterval function with step 119 minutes", () => {
-    const dateTest = eachMinuteOfInterval(
-      { start: new Date(2021, 9, 11), end: new Date(2021, 9, 12) },
-      {
-        step: 119,
-      }
-    );
-    expect(dateTest).toBeTruthy();
-    expect(dateTest.length).toBe(13);
-  });
-  test("eachMinuteOfInterval function with step 359 minutes", () => {
-    const dateTest = eachMinuteOfInterval(
-      { start: new Date(2021, 9, 11), end: new Date(2021, 9, 12) },
-      {
-        step: 359,
-      }
-    );
-    expect(dateTest).toBeTruthy();
-    expect(dateTest.length).toBe(5);
-  });
-  test("eachMinuteOfInterval function with step 479 minutes", () => {
-    const dateTest = eachMinuteOfInterval(
-      { start: new Date(2021, 9, 11), end: new Date(2021, 9, 12) },
-      {
-        step: 479,
-      }
-    );
-    expect(dateTest).toBeTruthy();
-    expect(dateTest.length).toBe(4);
   });
   test("setMinutes function", () => {
     expect(formatISO(setMinutes(new Date(2021, 9, 14), 3))).toBe(
@@ -267,9 +156,5 @@ describe("dateFns functions", () => {
     const clonedDate = cloneDate(currentDate);
     currentDate.setMilliseconds(9292);
     expect(clonedDate).toStrictEqual(new Date());
-  });
-  test("trataTimezone function", () => {
-    const timezonedDate = formatISO(trataTimezone(new Date(2021, 9, 21, 10, 30)));
-    expect(timezonedDate).toStrictEqual("2021-10-21T10:30:00-03:00");
   });
 });

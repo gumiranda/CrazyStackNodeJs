@@ -37,6 +37,23 @@ export const canChangeStatus = ({ salon, client }: Sides, newStatus: number): bo
   (client && CLIENT_STATUS_ARRAY.includes(newStatus)) ||
   ((salon || client) && ANY_SIDE_STATUS_ARRAY.includes(newStatus));
 
+const CONFIRMED = 1;
+const ASKED_BY_THE_CLIENT = 6;
+const RESCHEDULE_CONFIRMED = 7;
+
+/**
+ * The client asks and the salon answers: a client cannot confirm the booking, or the new
+ * time, that they asked for. The salon can, it books for the client by phone.
+ */
+export const isAnswerToThemselves = (
+  request: Pick<RequestData, "status" | "createdById" | "clientUserId">,
+  { salon }: Sides,
+  newStatus: number
+): boolean =>
+  !salon &&
+  ((newStatus === CONFIRMED && sameId(request.createdById, request.clientUserId)) ||
+    (newStatus === RESCHEDULE_CONFIRMED && request.status === ASKED_BY_THE_CLIENT));
+
 export const worksFor = (professional: UserData | null, owner: OwnerData): boolean =>
   sameId(professional?._id, owner.createdById) ||
   (professional?.role !== "client" && sameId(professional?.ownerId, owner._id));

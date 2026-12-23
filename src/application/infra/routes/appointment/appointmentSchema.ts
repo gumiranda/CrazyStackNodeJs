@@ -1,5 +1,5 @@
 import { idSchema } from "@/application/types/id";
-import { listFilters, listQuerySchema } from "../listQuerySchema";
+import { idsSchema, listFilters, listQuerySchema } from "../listQuerySchema";
 
 const bodyAddAppointmentJsonSchema = {
   type: "object",
@@ -132,6 +132,7 @@ const queryStringJsonloadAvailableTimesSchema = {
   properties: {
     professionalId: idSchema,
     serviceId: idSchema,
+    serviceIds: idsSchema,
     ownerId: idSchema,
     date: { type: "string" },
   },
@@ -143,6 +144,7 @@ const loadAvailableTimesResponse = {
   properties: {
     timeAvailableProfessional: { type: "array" },
     timeAvailable: { type: "array" },
+    duration: { type: "integer" },
   },
 };
 export const loadAvailableTimesSchema = {

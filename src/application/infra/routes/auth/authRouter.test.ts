@@ -6,6 +6,11 @@ import { userBody } from "@/application/helpers/mocks/userBody";
 jest.setTimeout(500000);
 
 let userCollection: Collection;
+const signupBody = {
+  ...userBody,
+  password: "12345678",
+  passwordConfirmation: "12345678",
+};
 
 describe("Route api/auth", () => {
   let fastify: any;
@@ -28,7 +33,7 @@ describe("Route api/auth", () => {
       const response = await fastify.inject({
         method: "POST",
         url: "/api/auth/signup",
-        payload: userBody,
+        payload: signupBody,
       });
       const responseBody = JSON.parse(response.body);
       expect(response.statusCode).toBe(200);
@@ -41,7 +46,7 @@ describe("Route api/auth", () => {
       const response = await fastify.inject({
         method: "POST",
         url: "/api/auth/signup",
-        payload: userBody,
+        payload: signupBody,
       });
       const responseBody = JSON.parse(response.body);
       expect(response.statusCode).toBe(403);
@@ -56,8 +61,8 @@ describe("Route api/auth", () => {
         method: "POST",
         url: "/api/auth/signup",
         payload: {
-          ...userBody,
-          passwordConfirmation: "1234567",
+          ...signupBody,
+          passwordConfirmation: "123456789",
         },
       });
       const responseBody = JSON.parse(response.body);
@@ -71,7 +76,7 @@ describe("Route api/auth", () => {
         method: "POST",
         url: "/api/auth/signup",
         payload: {
-          ...userBody,
+          ...signupBody,
           email: "gustavoteste41hotmail.com",
         },
       });
@@ -81,8 +86,19 @@ describe("Route api/auth", () => {
         { mensagem: "Invalid param: email", name: "InvalidParamError" },
       ]);
     });
+    test.each(["1234567", "a".repeat(73)])(
+      "Should return 400 for a password that does not protect: %s",
+      async (password) => {
+        const response = await fastify.inject({
+          method: "POST",
+          url: "/api/auth/signup",
+          payload: { ...signupBody, password, passwordConfirmation: password },
+        });
+        expect(response.statusCode).toBe(400);
+        expect(await userCollection.countDocuments()).toBe(0);
+      }
+    );
   });
-
   describe("POST /api/auth/login", () => {
     test("Should return 403 on login if user does not exists", async () => {
       const response = await fastify.inject({
@@ -113,7 +129,7 @@ describe("Route api/auth", () => {
       expect(responseBody.accessToken).toBeTruthy();
       expect(responseBody.refreshToken).toBeTruthy();
     });
-    test("Should return 400 if password is different", async () => {
+    test("Should return the same 403 if password is different", async () => {
       const password = await hash(userBody.password, 12);
       await userCollection.insertOne({ ...userBody, password });
       const response = await fastify.inject({
@@ -126,11 +142,11 @@ describe("Route api/auth", () => {
         },
       });
       const responseBody = JSON.parse(response.body);
-      expect(response.statusCode).toBe(401);
+      expect(response.statusCode).toBe(403);
       expect(responseBody).toEqual({
-        error: "Unauthorized",
-        statusCode: 401,
-        message: "Unauthorized",
+        error: "Forbidden",
+        statusCode: 403,
+        message: "The received email is already in use",
       });
     });
     test("Should return 400 if email is invalid", async () => {

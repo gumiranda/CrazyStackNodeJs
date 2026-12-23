@@ -10,7 +10,6 @@ import { AppointmentAggregateRepository } from "./appointmentAggregateRepository
 import { MongoRepository } from "@/application/infra";
 
 const {
-  _id: owner,
   data: [{ initDate, endDate }],
 } = fakeAvailableTimesEntity;
 
@@ -33,7 +32,7 @@ describe("Appointment Mongo Repository", () => {
     };
     MockDate.set(new Date());
     repository = mock<MongoRepository>();
-    repository.aggregate.mockResolvedValue([{ _id: "1", owner, initDate, endDate }]);
+    repository.aggregate.mockResolvedValue([{ _id: "1", initDate, endDate }]);
   });
   beforeEach(async () => {
     testInstance = new AppointmentAggregateRepository(repository);
@@ -54,12 +53,11 @@ describe("Appointment Mongo Repository", () => {
       active: true,
       professionalId: new ObjectId(fakeId),
     });
-    expect(pipeline.filter((s: any) => s.$lookup).map((s: any) => s.$lookup.from)).toEqual(
-      ["users", "owner"]
+    // Busy until the professional finishes to clean, when the service asks for it
+    const [{ $project }] = pipeline.filter((stage: any) => stage.$project);
+    expect(JSON.stringify($project.endDate)).toContain(
+      JSON.stringify({ $ifNull: ["$busyUntil", "$endDate"] })
     );
-    expect(pipeline.filter((s: any) => s.$unwind).map((s: any) => s.$unwind)).toEqual([
-      { path: "$owner", preserveNullAndEmptyArrays: true },
-    ]);
     expect(repository.aggregate).toHaveBeenCalledTimes(1);
   });
   test("should leave out the request being rescheduled", async () => {
@@ -76,15 +74,7 @@ describe("Appointment Mongo Repository", () => {
       ...fakeQueryAvailableTimesRepository,
       professionalId: fakeId,
     });
-    expect(appointments).toEqual({ _id: owner, data: [{ initDate, endDate }] });
-  });
-  test("should keep the appointments even if the owner was not found", async () => {
-    repository.aggregate.mockResolvedValueOnce([{ initDate, endDate }]);
-    const appointments = await testInstance.loadAvailableTimes({
-      ...fakeQueryAvailableTimesRepository,
-      professionalId: fakeId,
-    });
-    expect(appointments).toEqual({ _id: null, data: [{ initDate, endDate }] });
+    expect(appointments).toEqual({ data: [{ initDate, endDate }] });
   });
   test("should return null if dont have appointments from loadAvailableTimes", async () => {
     repository.aggregate.mockResolvedValueOnce([]);
@@ -130,10 +120,11 @@ describe("Appointment Mongo Repository", () => {
           name: "123",
         },
       },
+      { $project: { services: { $ifNull: ["$serviceIds", ["$serviceId"]] } } },
       {
         $lookup: {
           from: "service",
-          localField: "serviceId",
+          localField: "services",
           foreignField: "_id",
           as: "serviceInfo",
         },

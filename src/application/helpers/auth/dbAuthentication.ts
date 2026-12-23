@@ -2,6 +2,9 @@ import { Authentication } from "@/application/helpers/contracts";
 import { HashComparer, TokenGenerator } from "@/application/infra/crypto/protocols";
 import { LoadUserRepository } from "@/slices/user/repositories";
 
+/** Hash of a random value that nobody knows, with the cost of the real ones. */
+const NOBODY_HASH = "$2b$12$TwnDI3vTBKN7DFuXlZFpte29uw0jDKlFMrIupbCjhoWYybs2RvW7.";
+
 export class DbAuthentication implements Authentication {
   constructor(
     private readonly loadUserRepository: LoadUserRepository,
@@ -14,15 +17,15 @@ export class DbAuthentication implements Authentication {
       fields: { email },
       options: { projection: {} },
     });
-    if (user?._id && user?.password) {
-      const isValid = await this.hashComparer.compare(password, user.password);
-      if (isValid) {
-        const { accessToken, refreshToken } =
-          (await this.authRefreshToken(user._id)) || {};
-        return { accessToken, refreshToken };
-      }
+    // Always compares: a faster answer would tell that the e-mail has no account
+    const isValid = await this.hashComparer.compare(
+      password,
+      user?.password || NOBODY_HASH
+    );
+    if (!isValid || !user?._id || !user.password) {
+      return null;
     }
-    return null;
+    return this.authRefreshToken(user._id);
   }
   async authRefreshToken(userId: string): Promise<any> {
     const accessToken = await this.tokenGenerator.generate(userId);

@@ -12,6 +12,7 @@ export type AppointmentData = {
   clientId?: string;
   professionalId?: string;
   serviceId?: string;
+  serviceIds?: string[];
   status?: number;
   createdForId?: string;
   read?: boolean;
@@ -20,6 +21,8 @@ export type AppointmentData = {
   email?: boolean;
   initDate?: Date;
   endDate?: Date;
+  /** `endDate` plus the time to clean and prepare. Until then nobody else is booked. */
+  busyUntil?: Date;
   cancelledAt?: Date | null;
   cancelledById?: string;
   serviceName?: string;
@@ -46,6 +49,7 @@ export class AppointmentEntity {
   clientId?: string;
   professionalId?: string;
   serviceId?: string;
+  serviceIds?: string[];
   status?: number;
   createdForId?: string;
   read?: boolean;
@@ -54,6 +58,8 @@ export class AppointmentEntity {
   email?: boolean;
   initDate?: Date;
   endDate?: Date;
+  /** `endDate` plus the time to clean and prepare. Until then nobody else is booked. */
+  busyUntil?: Date;
   cancelledAt?: Date | null;
   cancelledById?: string;
   serviceName?: string;
@@ -69,6 +75,7 @@ export class AppointmentEntity {
     this.requestId = data.requestId;
     this.message = data.message;
     this.serviceId = data.serviceId;
+    this.serviceIds = data.serviceIds;
     this.ownerId = data.ownerId;
     this.clientId = data.clientId;
     this.professionalId = data.professionalId;
@@ -80,6 +87,7 @@ export class AppointmentEntity {
     this.email = data.email;
     this.initDate = data.initDate;
     this.endDate = data.endDate;
+    this.busyUntil = data.busyUntil;
     this.cancelledAt = data.cancelledAt;
     this.cancelledById = data.cancelledById;
     this.serviceName = data.serviceName;
@@ -105,15 +113,8 @@ export type OwnerAppointmentInfo = {
   days2?: any;
   days3?: any;
 };
-export const BUSINESS_HOURS_FIELDS = [1, 2, 3].flatMap((shift) => [
-  `days${shift}`,
-  `hourStart${shift}`,
-  `hourEnd${shift}`,
-  `hourLunchStart${shift}`,
-  `hourLunchEnd${shift}`,
-]);
+/** When the professional is busy, in order. */
 export type AvailableTimesModelRepository = {
-  _id: OwnerAppointmentInfo | null;
   data: Array<any>;
 };
 export type QueryAvailableTimesRepository = {
@@ -126,6 +127,8 @@ export type QueryAvailableTimes = {
   professionalId: string | null;
   date?: string | null;
   serviceId: string | null;
+  /** The other services of the same booking, when there is more than one. */
+  serviceIds?: string[] | null;
   ownerId: string | null;
   /** The request being rescheduled: its own appointment does not block the new time. */
   ignoredRequestId?: string;

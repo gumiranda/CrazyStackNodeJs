@@ -36,6 +36,8 @@ const pagarmeCustomer = {
 };
 const bodyAddCustomerJsonSchema = {
   type: "object",
+  // Closed: the whole body goes to the payment gateway
+  additionalProperties: false,
   required: ["name", "email", "cpf", "phone", "correlationID"],
   properties: {
     name: { type: "string" },
@@ -43,6 +45,9 @@ const bodyAddCustomerJsonSchema = {
     phone: { type: "string" },
     cpf: { type: "string" },
     correlationID: { type: "string" },
+    taxID: { type: "string" },
+    address: { type: "object" },
+    description: { type: "string" },
     pagarmeCustomer,
   },
 };

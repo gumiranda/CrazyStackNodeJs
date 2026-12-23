@@ -6,10 +6,9 @@ import {
   Validation,
   badRequest,
   forbidden,
-  unauthorized,
-  addDays,
   ok,
 } from "@/application/helpers";
+import { sessionOf } from "@/application/helpers/auth/session";
 import { Controller } from "@/application/infra/contracts";
 import { LoadUser } from "@/slices/user/useCases";
 import { AddAccount } from "@/slices/account/useCases";
@@ -35,22 +34,15 @@ export class LoginController extends Controller {
       fields: { email },
       options: { projection: { password: 0 } },
     });
-    if (!userExists) {
-      return forbidden(new EmailInUseError());
-    }
     delete httpRequest?.body?.passwordConfirmation;
     const { accessToken = null, refreshToken = null } =
       (await this.authentication.auth(email, password)) || {};
-    if (!accessToken || !refreshToken) {
-      return unauthorized();
+    if (!userExists || !accessToken || !refreshToken) {
+      // The same answer with or without an account. The front ends show this message as
+      // "wrong e-mail or password"; a 401 would make them try to renew the session.
+      return forbidden(new EmailInUseError());
     }
-    await this.addAccount({
-      createdById: userExists?._id as string,
-      name: userExists?.name as string,
-      refreshToken,
-      active: true,
-      expiresAt: addDays(new Date(), 1) as unknown as string,
-    });
+    await this.addAccount(sessionOf(userExists, refreshToken));
     return ok({ user: userExists, accessToken, refreshToken });
   }
 }

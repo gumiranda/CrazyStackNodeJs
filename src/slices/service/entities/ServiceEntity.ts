@@ -7,6 +7,8 @@ export type ServiceData = {
   updatedAt?: Date;
   categoryId: string;
   duration: number;
+  /** Minutes that the professional needs after the service, to clean and prepare. */
+  intervalMinutes?: number;
   description?: string;
   productsQuantityNeeded?: number;
   productId?: string;
@@ -35,6 +37,8 @@ export class ServiceEntity {
   updatedAt?: Date;
   categoryId: string;
   duration: number;
+  /** Minutes that the professional needs after the service, to clean and prepare. */
+  intervalMinutes?: number;
   description?: string;
   productsQuantityNeeded?: number;
   productId?: string;
@@ -69,5 +73,13 @@ export class ServiceEntity {
     this.canPayWithFidelityPoints = data.canPayWithFidelityPoints;
     this.categoryId = data.categoryId;
     this.duration = data.duration;
+    this.intervalMinutes = data.intervalMinutes;
   }
 }
+
+/** Name of the booking for who reads it: "Corte + Barba". The column has 255 characters. */
+export const namesOf = (services: ServiceData[]): string =>
+  services
+    .map(({ name }) => name)
+    .join(" + ")
+    .slice(0, 255);

@@ -726,15 +726,33 @@ CREATE EXTENSION IF NOT EXISTS btree_gist;
 
 ALTER TABLE users ADD COLUMN IF NOT EXISTS "tokenExpiresAt" TIMESTAMP;
 ALTER TABLE transaction ADD COLUMN IF NOT EXISTS "reference" VARCHAR(255);
+-- Minutos para limpar e preparar depois do servico; o agendamento guarda ate quando ocupa
+ALTER TABLE service ADD COLUMN IF NOT EXISTS "intervalMinutes" INT;
+ALTER TABLE appointment ADD COLUMN IF NOT EXISTS "busyUntil" TIMESTAMP;
+ALTER TABLE appointment ADD COLUMN IF NOT EXISTS "createdForId" UUID;
+-- Todos os servicos do agendamento. "serviceId" continua sendo o primeiro
+ALTER TABLE request ADD COLUMN IF NOT EXISTS "serviceIds" VARCHAR(255)[];
+ALTER TABLE appointment ADD COLUMN IF NOT EXISTS "serviceIds" VARCHAR(255)[];
+ALTER TABLE request ADD COLUMN IF NOT EXISTS "pendingKey" VARCHAR(64);
 
 CREATE UNIQUE INDEX IF NOT EXISTS "one_transaction_per_event" ON transaction("reference");
 CREATE UNIQUE INDEX IF NOT EXISTS "one_charge_per_identifier" ON charge("correlationID");
 CREATE UNIQUE INDEX IF NOT EXISTS "one_record_per_file" ON photo("key");
+-- O mesmo pedido enviado duas vezes (clique duplo) so existe uma vez enquanto espera resposta
+CREATE UNIQUE INDEX IF NOT EXISTS "one_pending_request" ON request("pendingKey") WHERE "status" = 0;
 
--- Dois agendamentos ativos do mesmo profissional nunca se sobrepoem. O fim de um pode ser
--- o inicio do outro.
+-- Dois agendamentos ativos do mesmo profissional nunca se sobrepoem, contando o tempo de
+-- limpeza e preparo. O fim de um pode ser o inicio do outro. A troca da regra antiga pela
+-- nova acontece de uma vez: a tabela nunca fica sem nenhuma.
 DO $$
 BEGIN
+    IF EXISTS (
+        SELECT 1 FROM pg_constraint
+        WHERE conname = 'one_active_appointment_per_slot' AND conrelid = 'appointment'::regclass
+            AND pg_get_constraintdef(oid) NOT LIKE '%busyUntil%'
+    ) THEN
+        ALTER TABLE appointment DROP CONSTRAINT "one_active_appointment_per_slot";
+    END IF;
     IF NOT EXISTS (
         SELECT 1 FROM pg_constraint
         WHERE conname = 'one_active_appointment_per_slot' AND conrelid = 'appointment'::regclass
@@ -742,7 +760,7 @@ BEGIN
         ALTER TABLE appointment ADD CONSTRAINT "one_active_appointment_per_slot"
             EXCLUDE USING gist (
                 "professionalId" WITH =,
-                tsrange("initDate", "endDate") WITH &&
+                tsrange("initDate", COALESCE("busyUntil", "endDate")) WITH &&
             ) WHERE ("active" AND NOT "cancelled");
     END IF;
 END $$;
@@ -757,6 +775,25 @@ END $$ LANGUAGE plpgsql;
 DROP TRIGGER IF EXISTS "queue_by_professional" ON appointment;
 CREATE TRIGGER "queue_by_professional" BEFORE INSERT OR UPDATE ON appointment
     FOR EACH ROW EXECUTE FUNCTION queue_by_professional();
+
+-- Folgas, feriados, ferias e pausas. Sem "professionalId" vale para o salao inteiro
+CREATE TABLE IF NOT EXISTS "scheduleBlock" (
+    "_id" UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+    "createdById" UUID NOT NULL REFERENCES users("_id"),
+    "ownerId" UUID NOT NULL REFERENCES owner("_id"),
+    "professionalId" UUID REFERENCES users("_id") ON DELETE CASCADE,
+    "name" VARCHAR(255) NOT NULL,
+    "initDate" TIMESTAMP NOT NULL,
+    "endDate" TIMESTAMP NOT NULL,
+    "hourStart" VARCHAR(5),
+    "hourEnd" VARCHAR(5),
+    "weekDays" VARCHAR(10)[],
+    "createdAt" TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    "updatedAt" TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT "scheduleBlock_period" CHECK ("endDate" > "initDate")
+);
+CREATE INDEX IF NOT EXISTS "blocks_of_professional" ON "scheduleBlock"("professionalId", "endDate");
+CREATE INDEX IF NOT EXISTS "blocks_of_salon" ON "scheduleBlock"("ownerId", "endDate");
 
 CREATE TABLE IF NOT EXISTS errors (
     "_id" UUID PRIMARY KEY DEFAULT uuid_generate_v4(),

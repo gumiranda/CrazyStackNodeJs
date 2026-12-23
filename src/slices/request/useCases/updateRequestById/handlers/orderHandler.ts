@@ -1,6 +1,6 @@
 import { UpdateClientRepository } from "@/slices/client/repositories";
 import { AddOrderRepository } from "@/slices/order/repositories";
-import { UpdateServiceRepository } from "@/slices/service/repositories";
+import { bookedServiceIds, UpdateServiceRepository } from "@/slices/service/repositories";
 import { UpdateUserRepository } from "@/slices/user/repositories";
 import { AbstractHandler } from "../contracts";
 
@@ -42,13 +42,15 @@ export class OrderHandler extends AbstractHandler {
       if (!orderAdded) {
         throw new Error("Não foi possível criar o pedido");
       }
-      const incrementAppointmentsService =
-        await this.serviceRepository.incrementAppointmentsTotal({
-          fields: { _id: request?.serviceId },
-          options: {},
-        });
-      if (!incrementAppointmentsService) {
-        throw new Error("Erro ao incrementar o total de agendamentos da tabela service");
+      for (const _id of bookedServiceIds(request)) {
+        const incrementAppointmentsService =
+          await this.serviceRepository.incrementAppointmentsTotal({
+            fields: { _id },
+            options: {},
+          });
+        if (!incrementAppointmentsService) {
+          throw new Error("Erro ao incrementar o total de agendamentos da tabela service");
+        }
       }
       // The owner may also be the professional: each user counts the appointment once
       const users = new Map(

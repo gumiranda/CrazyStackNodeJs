@@ -21,7 +21,13 @@ import { OwnerData } from "@/slices/owner/entities";
 import { findOwner, LoadOwnerRepository } from "@/slices/owner/repositories";
 import { AddRecurrenceRepository } from "@/slices/recurrence/repositories";
 import { AddRideRepository } from "@/slices/ride/repositories";
-import { UpdateServiceRepository } from "@/slices/service/repositories";
+import {
+  bookedServiceIds,
+  loadBookedServices,
+  LoadServiceRepository,
+  UpdateServiceRepository,
+} from "@/slices/service/repositories";
+import { namesOf } from "@/slices/service/entities";
 import { LoadUserRepository, UpdateUserRepository } from "@/slices/user/repositories";
 import {
   UpdateRequestRepository,
@@ -31,6 +37,7 @@ import { UpdateClientRepository } from "@/slices/client/repositories";
 import {
   canChangeStatus,
   getSides,
+  isAnswerToThemselves,
   Requester,
   worksFor,
 } from "@/slices/request/validators/permission/permission";
@@ -47,6 +54,7 @@ const UPDATE_ERROR = "Erro ao atualizar a solicitação";
 const REQUESTED = 0;
 const CONFIRMED = 1;
 const UNAVAILABLE = 4;
+const ASKED_BY_THE_CLIENT = 6;
 const FINISHED = 10;
 const STATUS_ARRAY_THAT_NEEDS_THE_SLOT = [1, 5, 6, 7];
 
@@ -59,17 +67,14 @@ const DETAIL_FIELDS = [
   "haveRide",
   "ride",
   "recurrence",
-  "clientName",
-  "ownerName",
 ];
 const SCHEDULE_FIELDS = [
   "initDate",
   "endDate",
   "duration",
   "professionalId",
-  "professionalName",
   "serviceId",
-  "serviceName",
+  "serviceIds",
 ];
 const SALON_FIELDS = ["order", "fidelity"];
 
@@ -88,7 +93,7 @@ export class UpdateRequestById implements IUpdateRequestById {
     private readonly appointmentRepository: AddAppointmentRepository &
       LoadAppointmentRepository &
       UpdateAppointmentRepository,
-    private readonly serviceRepository: UpdateServiceRepository,
+    private readonly serviceRepository: UpdateServiceRepository & LoadServiceRepository,
     private readonly userRepository: UpdateUserRepository & LoadUserRepository,
     private readonly rideRepository: AddRideRepository,
     private readonly recurrenceRepository: AddRecurrenceRepository,
@@ -114,12 +119,19 @@ export class UpdateRequestById implements IUpdateRequestById {
     const { request, owner } = await this.loadRequestAndOwner(id);
     const sides = getSides(request, owner, requester);
     // Same answer for "does not exist" and "is not yours"
-    if (!request || !canChangeStatus(sides, status)) {
+    if (
+      !request ||
+      !canChangeStatus(sides, status) ||
+      isAnswerToThemselves(request, sides, status)
+    ) {
       throw new AccessDeniedError();
     }
     if (isCancelled(request.status) && isCancelled(status)) {
       // Repeated cancel: nothing changes, but an appointment left active is still freed
-      await new AppointmentHandler(this.appointmentRepository).handle(request);
+      await new AppointmentHandler(
+        this.appointmentRepository,
+        this.serviceRepository
+      ).handle(request);
       return request;
     }
     if (request.status === status && !RESCHEDULE_STATUS_ARRAY.includes(status)) {
@@ -134,10 +146,14 @@ export class UpdateRequestById implements IUpdateRequestById {
     const needsTheSlot = STATUS_ARRAY_THAT_NEEDS_THE_SLOT.includes(status);
     const changes = pick(data, [
       ...DETAIL_FIELDS,
-      ...(needsTheSlot ? SCHEDULE_FIELDS : []),
+      // A client that accepts what the salon proposed cannot change it in the same answer
+      ...(needsTheSlot && (sides.salon || status === ASKED_BY_THE_CLIENT)
+        ? SCHEDULE_FIELDS
+        : []),
       ...(sides.salon ? SALON_FIELDS : []),
     ]);
     await this.checkProfessional(request, owner, changes);
+    await this.checkServices(request, changes);
     const isConfirmation = request.status === REQUESTED && status === CONFIRMED;
     const deny = () =>
       this.change(request, owner, { ...changes, status: UNAVAILABLE }, requester);
@@ -146,6 +162,10 @@ export class UpdateRequestById implements IUpdateRequestById {
         return deny();
       }
       throw new InvalidParamError("initDate");
+    }
+    for (const field of ["initDate", "endDate"] as const) {
+      // The lists compare the dates as text in MongoDB: always the same format
+      if (changes[field]) changes[field] = new Date(changes[field]).toISOString();
     }
     try {
       return await this.change(request, owner, { ...changes, status }, requester);
@@ -169,8 +189,9 @@ export class UpdateRequestById implements IUpdateRequestById {
   private async checkProfessional(
     request: RequestData,
     owner: OwnerData | null,
-    { professionalId }: Partial<RequestData>
+    changes: Partial<RequestData>
   ): Promise<void> {
+    const { professionalId } = changes;
     if (!professionalId || sameId(professionalId, request.professionalId)) {
       return;
     }
@@ -181,6 +202,31 @@ export class UpdateRequestById implements IUpdateRequestById {
     if (!owner || !worksFor(professional, owner)) {
       throw new InvalidParamError("professionalId");
     }
+    changes.professionalName = professional?.name;
+  }
+
+  /** A new service replaces the whole list, unless the new list comes with it. */
+  private async checkServices(
+    request: RequestData,
+    changes: Partial<RequestData>
+  ): Promise<void> {
+    const { serviceId = request.serviceId, serviceIds } = changes;
+    const isTheSame = !serviceIds && sameId(serviceId, request.serviceId);
+    delete changes.serviceId;
+    delete changes.serviceIds;
+    if (isTheSame) {
+      return;
+    }
+    const booking = { serviceId, serviceIds };
+    const services = await loadBookedServices(this.serviceRepository, booking);
+    if (!services) {
+      throw new InvalidParamError("serviceId");
+    }
+    Object.assign(changes, {
+      serviceId,
+      serviceIds: bookedServiceIds(booking),
+      serviceName: namesOf(services),
+    });
   }
 
   private isAvailable(request: RequestData): Promise<boolean> {
@@ -190,6 +236,7 @@ export class UpdateRequestById implements IUpdateRequestById {
       professionalId: request.professionalId,
       ownerId: request.ownerId,
       serviceId: request.serviceId,
+      serviceIds: request.serviceIds,
       ignoredRequestId: request._id,
     });
   }
@@ -216,7 +263,10 @@ export class UpdateRequestById implements IUpdateRequestById {
       if (!requestUpdated) {
         throw new ConflictError(UPDATE_ERROR);
       }
-      const appointmentHandler = new AppointmentHandler(this.appointmentRepository);
+      const appointmentHandler = new AppointmentHandler(
+        this.appointmentRepository,
+        this.serviceRepository
+      );
       appointmentHandler
         .setNext(
           new OrderHandler(

@@ -21,6 +21,14 @@ const uniqueIndexes: Array<[string, IndexSpecification, CreateIndexesOptions]> =
     },
   ],
   [
+    "request",
+    { pendingKey: 1 },
+    {
+      name: "one_pending_request",
+      partialFilterExpression: { status: 0, pendingKey: text },
+    },
+  ],
+  [
     "users",
     { email: 1 },
     { name: "one_user_per_email", partialFilterExpression: { email: text } },
@@ -43,6 +51,13 @@ const uniqueIndexes: Array<[string, IndexSpecification, CreateIndexesOptions]> =
     { key: 1 },
     { name: "one_record_per_file", partialFilterExpression: { key: text } },
   ],
+];
+
+/** Read at every search for times and at every booking. */
+const agendaIndexes: Array<[string, IndexSpecification, CreateIndexesOptions]> = [
+  ["scheduleBlock", { professionalId: 1, endDate: 1 }, { name: "blocks_of_professional" }],
+  ["scheduleBlock", { ownerId: 1, endDate: 1 }, { name: "blocks_of_salon" }],
+  ["request", { status: 1, initDate: 1 }, { name: "requests_waiting_answer" }],
 ];
 
 /** Without it MongoDB refuses `$geoNear`. */
@@ -78,7 +93,7 @@ export const ensureMongoIndexes = async (): Promise<void> => {
   for (const [name, keys, options] of uniqueIndexes) {
     await ensureIndex(name, keys, { ...options, unique: true });
   }
-  for (const index of geoIndexes) {
+  for (const index of [...geoIndexes, ...agendaIndexes]) {
     await ensureIndex(...index);
   }
   await ensureIndex("outbox", { nextAttemptAt: 1 }, { name: "next_message_to_deliver" });

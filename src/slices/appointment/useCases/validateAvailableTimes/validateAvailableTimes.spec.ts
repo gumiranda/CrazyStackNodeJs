@@ -1,50 +1,19 @@
 import {
-  fakeAvailableTimesEntity as fakeAvailableTimesModelRepository,
   fakeAvailableTimesModel2,
   fakeAvailableTimesModel,
 } from "@/slices/appointment/entities/AppointmentEntity.spec";
 
 import {
-  LoadAvailableTimes,
-  loadAvailableTimes,
-} from "@/slices/appointment/useCases/loadAvailableTimes";
-import {
   ValidateAvailableTimes,
   validateAvailableTimes,
 } from "@/slices/appointment/useCases/validateAvailableTimes";
 import MockDate from "mockdate";
-import { LoadServiceRepository } from "@/slices/service/repositories";
-import { LoadOwnerRepository } from "@/slices/owner/repositories";
-import { LoadAvailableTimesRepository } from "@/slices/appointment/repositories";
-import { mock, MockProxy } from "jest-mock-extended";
-import { fakeOwnerEntity } from "@/slices/owner/entities/OwnerEntity.spec";
-import { fakeServiceEntity } from "@/slices/service/entities/ServiceEntity.spec";
 
 describe("ValidateAvailableTimes", () => {
   let testInstance: ValidateAvailableTimes;
-  let testLoadAvailableTimes: LoadAvailableTimes;
-  let loadAvailableTimesRepository: MockProxy<LoadAvailableTimesRepository>;
-  let serviceRepository: MockProxy<LoadServiceRepository>;
-  let ownerRepository: MockProxy<LoadOwnerRepository>;
   beforeAll(async () => {
     // The day of the fake appointments: a time in the past is never available
     MockDate.set(new Date("2021-10-14T03:00:00.000Z"));
-    loadAvailableTimesRepository = mock();
-    serviceRepository = mock();
-    ownerRepository = mock();
-    ownerRepository.loadOwner.mockResolvedValue(fakeOwnerEntity);
-    serviceRepository.loadService.mockResolvedValue(fakeServiceEntity);
-    loadAvailableTimesRepository.loadAvailableTimes.mockResolvedValue(
-      fakeAvailableTimesModelRepository
-    );
-  });
-  beforeEach(() => {
-    testLoadAvailableTimes = loadAvailableTimes(
-      loadAvailableTimesRepository,
-      serviceRepository,
-      ownerRepository
-    );
-    testInstance = validateAvailableTimes(testLoadAvailableTimes);
   });
   afterAll(async () => {
     MockDate.reset();
@@ -134,6 +103,7 @@ describe("ValidateAvailableTimes", () => {
             { initDate: at("11:00"), endDate: at("14:00") },
             { initDate: at("15:00"), endDate: at("21:00") },
           ],
+          duration: 60,
         })
       )({
         professionalId: "fakeUserId",
@@ -149,12 +119,14 @@ describe("ValidateAvailableTimes", () => {
       ["an interval inside it", "14:10", "14:20"],
       ["an interval around it, from an available time", "13:00", "21:00"],
       ["a time outside the business hours", "20:30", "21:30"],
+      ["less time than the service takes", "13:00", "13:59"],
     ])("should refuse %s", async (_name, init, end) => {
       await expect(isAvailable(init, end)).resolves.toBe(false);
     });
     it.each([
       ["right before", "13:00", "14:00"],
       ["right after", "15:00", "16:00"],
+      ["longer than the service", "15:00", "17:00"],
     ])("should accept the interval %s", async (_name, init, end) => {
       await expect(isAvailable(init, end)).resolves.toBe(true);
     });

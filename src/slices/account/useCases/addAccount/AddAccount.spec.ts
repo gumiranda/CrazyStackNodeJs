@@ -4,6 +4,7 @@ import {
   AddAccountRepository,
   DeleteAccountRepository,
 } from "@/slices/account/repositories/contracts";
+import { subDays } from "@/application/helpers/dateFns";
 import MockDate from "mockdate";
 
 import { mock, MockProxy } from "jest-mock-extended";
@@ -43,5 +44,15 @@ describe("addAccount", () => {
   it("should rethrow if addAccount of AddAccountRepository throws", async () => {
     addAccountRepository.addAccount.mockRejectedValueOnce(new Error("any_error"));
     await expect(testInstance(fakeAccountEntity)).rejects.toThrowError("any_error");
+  });
+  it("should keep the other devices and forget only what expired long ago", async () => {
+    await testInstance(fakeAccountEntity);
+    expect(addAccountRepository.deleteAccount).toHaveBeenCalledWith({
+      fields: {
+        createdById: fakeAccountEntity.createdById,
+        isPastexpiresAt: new Date(subDays(new Date(), 30)),
+      },
+      options: {},
+    });
   });
 });

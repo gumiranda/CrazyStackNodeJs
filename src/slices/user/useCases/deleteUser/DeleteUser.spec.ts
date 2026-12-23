@@ -1,5 +1,7 @@
 import { fakeUserEntity } from "@/slices/user/entities/UserEntity.spec";
-import { DeleteUserRepository } from "@/slices/user/repositories/contracts";
+import { DeleteAccountRepository } from "@/slices/account/repositories";
+import { LoadRequestRepository } from "@/slices/request/repositories";
+import { DeleteUserRepository, LoadUserRepository } from "@/slices/user/repositories";
 import MockDate from "mockdate";
 
 import { mock, MockProxy } from "jest-mock-extended";
@@ -9,7 +11,9 @@ import { Query } from "@/application/types";
 describe("deleteUser", () => {
   let testInstance: any;
   let fakeQuery: Query;
-  let deleteUserRepository: MockProxy<DeleteUserRepository>;
+  let deleteUserRepository: MockProxy<DeleteUserRepository & LoadUserRepository>;
+  let accountRepository: MockProxy<DeleteAccountRepository>;
+  let requestRepository: MockProxy<LoadRequestRepository>;
   beforeAll(async () => {
     MockDate.set(new Date());
     deleteUserRepository = mock();
@@ -17,7 +21,11 @@ describe("deleteUser", () => {
     deleteUserRepository.deleteUser.mockResolvedValue(fakeUserEntity);
   });
   beforeEach(() => {
-    testInstance = deleteUser(deleteUserRepository);
+    accountRepository = mock();
+    requestRepository = mock();
+    requestRepository.loadRequest.mockResolvedValue(null);
+    deleteUserRepository.loadUser.mockResolvedValue({ ...fakeUserEntity, _id: "id" });
+    testInstance = deleteUser(deleteUserRepository, accountRepository, requestRepository);
   });
   afterAll(async () => {
     MockDate.reset();
@@ -40,4 +48,28 @@ describe("deleteUser", () => {
     deleteUserRepository.deleteUser.mockRejectedValueOnce(new Error("any_error"));
     await expect(testInstance(fakeQuery)).rejects.toThrowError("any_error");
   });
+  it("should close the sessions of the user", async () => {
+    await testInstance(fakeQuery);
+    expect(accountRepository.deleteAccount).toHaveBeenCalledWith({
+      fields: { createdById: "id" },
+      options: {},
+    });
+  });
+  it("should not touch the sessions when the user is not found", async () => {
+    deleteUserRepository.loadUser.mockResolvedValue(null);
+    await testInstance(fakeQuery);
+    expect(accountRepository.deleteAccount).not.toHaveBeenCalled();
+  });
+  it.each(["professionalId", "clientUserId"])(
+    "should keep who has a booking as %s",
+    async (field) => {
+      requestRepository.loadRequest.mockImplementation(async ({ fields }: any) =>
+        fields[field] === "id" ? ({ _id: "request" } as any) : null
+      );
+      deleteUserRepository.deleteUser.mockClear();
+      await expect(testInstance(fakeQuery)).rejects.toThrow("Usuário possui agendamentos");
+      expect(accountRepository.deleteAccount).not.toHaveBeenCalled();
+      expect(deleteUserRepository.deleteUser).not.toHaveBeenCalled();
+    }
+  );
 });

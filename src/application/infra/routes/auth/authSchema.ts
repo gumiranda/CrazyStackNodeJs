@@ -1,15 +1,18 @@
 import { coordSchema } from "@/application/types/coord";
+
+/** bcrypt ignores what comes after 72 bytes. */
+export const newPasswordSchema = { type: "string", minLength: 8, maxLength: 72 };
 const bodyJsonSchema = {
   type: "object",
   // Closed: anything else (ownerId, customerID, payDay...) would be written in the user
   additionalProperties: false,
   required: ["email", "password", "passwordConfirmation", "name", "role", "coord"],
   properties: {
-    name: { type: "string" },
-    email: { type: "string" },
+    name: { type: "string", minLength: 1, maxLength: 255 },
+    email: { type: "string", maxLength: 255 },
     cpf: { type: "string" },
     cnpj: { type: "string" },
-    password: { type: "string" },
+    password: newPasswordSchema,
     phone: { type: "string" },
     passwordConfirmation: { type: "string" },
     coord: coordSchema,

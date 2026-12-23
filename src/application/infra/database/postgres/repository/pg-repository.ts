@@ -1,5 +1,5 @@
 /* eslint-disable prefer-const */
-import { subHours } from "date-fns";
+import { periodLimit } from "@/application/helpers/dateFns/dateFns";
 import { ConflictError, InvalidParamError } from "@/application/errors";
 import { Repository } from "@/application/infra/contracts";
 import { connect } from "@/application/infra/database/postgres/databaseConfig";
@@ -17,6 +17,7 @@ const SQL_OPERATORS: Record<string, string> = {
 const TEXT_SEARCH_FIELDS = ["name"];
 const UNIQUE_VIOLATION = "23505";
 const EXCLUSION_VIOLATION = "23P01";
+const FOREIGN_KEY_VIOLATION = "23503";
 /** Columns that exist but can never be used to filter or sort. */
 const UNSEARCHABLE_COLUMNS = ["password"];
 
@@ -109,7 +110,7 @@ export class PostgresRepository extends Repository {
       if (key.includes("isPast") || key.includes("isFuture")) {
         const name = key.replace(/isPast|isFuture/, "");
         const comparison = key.includes("isPast") ? "<=" : ">=";
-        const limit = param(subHours(new Date(), 4));
+        const limit = param(periodLimit(value));
         conditions.push(`${this.searchableColumn(columns, name)} ${comparison} ${limit}`);
       } else if (key.includes("textregex")) {
         const name = key.replace("textregex", "");
@@ -293,11 +294,22 @@ export class PostgresRepository extends Repository {
       return result.rows[0] ?? null;
     });
   }
+  /** Something else still points to the record: the caller has to know, it is not a failure. */
+  private async remove(client: any, queryText: string, values: any[]): Promise<any> {
+    try {
+      return await client.query(queryText, values);
+    } catch (error: any) {
+      if (error?.code === FOREIGN_KEY_VIOLATION) {
+        throw new ConflictError("Registro em uso");
+      }
+      throw error;
+    }
+  }
   async deleteMany(query: any): Promise<any> {
     return this.withClient(async (client) => {
       const { whereClause, values } = await this.buildWriteWhereClause(query, client);
       const queryText = `DELETE FROM "${this.tableName}" ${whereClause}`;
-      const result = await client.query(queryText, values);
+      const result = await this.remove(client, queryText, values);
       return result.rowCount > 0;
     });
   }
@@ -305,7 +317,7 @@ export class PostgresRepository extends Repository {
     return this.withClient(async (client) => {
       const { whereClause, values } = await this.buildWriteWhereClause(query, client);
       const queryText = `DELETE FROM "${this.tableName}" WHERE "_id" = (SELECT "_id" FROM "${this.tableName}" ${whereClause} LIMIT 1)`;
-      const result = await client.query(queryText, values);
+      const result = await this.remove(client, queryText, values);
       return result.rowCount === 1;
     });
   }

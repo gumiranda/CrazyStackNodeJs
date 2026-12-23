@@ -6,9 +6,9 @@ import {
   Validation,
   badRequest,
   forbidden,
-  addDays,
   ok,
 } from "@/application/helpers";
+import { sessionOf } from "@/application/helpers/auth/session";
 import { Controller } from "@/application/infra/contracts";
 import { AddUser, LoadUser } from "@/slices/user/useCases";
 import { AddAccount } from "@/slices/account/useCases";
@@ -107,13 +107,7 @@ export class SignupController extends Controller {
         if (!user?._id || !accessToken || !refreshToken) {
           throw new Error("The new user could not be authenticated");
         }
-        await this.addAccount({
-          createdById: user._id,
-          name: user.name,
-          refreshToken,
-          active: true,
-          expiresAt: addDays(new Date(), 1) as unknown as string,
-        });
+        await this.addAccount(sessionOf(user, refreshToken));
         const message = JSON.stringify({ userCreated: { _id: user._id, email } });
         if (role === "owner") {
           await this.publishMessage({ topic: "newOwner", message });

@@ -1,5 +1,6 @@
 import MockDate from "mockdate";
 import { Authentication, ok, unauthorized, Validation } from "@/application/helpers";
+import { hashToken } from "@/application/helpers/utils/generateToken";
 import { MockProxy, mock } from "jest-mock-extended";
 import { WhoAmIController } from "./whoAmIController";
 import { fakeAccountEntity } from "@/slices/account/entities/AccountEntity.spec";
@@ -51,7 +52,7 @@ describe("WhoAmIController", () => {
     expect(loadAccount).toHaveBeenCalledWith({
       fields: {
         createdById: testInstanceParams.userId,
-        refreshToken: testInstanceParams.headers.refreshtoken,
+        refreshToken: hashToken(testInstanceParams.headers.refreshtoken),
         isFutureexpiresAt: new Date(),
       },
       options: {},

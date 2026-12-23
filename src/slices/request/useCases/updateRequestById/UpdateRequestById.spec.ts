@@ -8,7 +8,10 @@ import {
   LoadAppointmentRepository,
   UpdateAppointmentRepository,
 } from "@/slices/appointment/repositories";
-import { UpdateServiceRepository } from "@/slices/service/repositories";
+import {
+  LoadServiceRepository,
+  UpdateServiceRepository,
+} from "@/slices/service/repositories";
 import { AddRideRepository } from "@/slices/ride/repositories";
 import { AddRecurrenceRepository } from "@/slices/recurrence/repositories";
 import { AddFidelityRepository } from "@/slices/fidelity/repositories";
@@ -45,7 +48,7 @@ describe("UpdateRequestById useCase", () => {
   let mockAppointment: MockProxy<
     AddAppointmentRepository & LoadAppointmentRepository & UpdateAppointmentRepository
   >;
-  let mockService: MockProxy<UpdateServiceRepository>;
+  let mockService: MockProxy<UpdateServiceRepository & LoadServiceRepository>;
   let mockRide: MockProxy<AddRideRepository>;
   let mockRecurrence: MockProxy<AddRecurrenceRepository>;
   let mockFidelity: MockProxy<AddFidelityRepository>;
@@ -90,6 +93,12 @@ describe("UpdateRequestById useCase", () => {
     mockAppointment.updateAppointment.mockResolvedValue({ ...fakeAppointmentEntity });
     mockService = mock();
     mockService.incrementAppointmentsTotal.mockResolvedValue({ ...fakeServiceEntity });
+    mockService.loadService.mockImplementation(async ({ fields }: any) => ({
+      ...fakeServiceEntity,
+      _id: fields._id,
+      name: `Service ${fields._id}`,
+      duration: 60,
+    }));
     mockRide = mock();
     mockRide.addRide.mockResolvedValue({ ...fakeRideEntity });
     mockRecurrence = mock();
@@ -240,6 +249,86 @@ describe("UpdateRequestById useCase", () => {
       await expect(update({ status: 1, professionalId: "other" })).resolves.toMatchObject({
         professionalId: "other",
       });
+    });
+  });
+
+  describe("who answers", () => {
+    const byClient = { createdById: "clientUserId" };
+    it("Should not let the client confirm what they asked for", async () => {
+      mockRepo.loadRequest.mockResolvedValue({ ...future, ...byClient });
+      await expect(update({ status: 1 }, client)).rejects.toThrow(AccessDeniedError);
+      expect(mockRepo.updateRequest).not.toHaveBeenCalled();
+      await expect(update({ status: 1 }, owner)).resolves.toMatchObject({ status: 1 });
+    });
+    it("Should let the client confirm what the salon asked for", async () => {
+      mockRepo.loadRequest.mockResolvedValue({ ...future, createdById: owner.userId });
+      await expect(update({ status: 1 }, client)).resolves.toMatchObject({ status: 1 });
+    });
+    it("Should not let the client accept the time that they proposed", async () => {
+      mockRepo.loadRequest.mockResolvedValue({ ...future, ...byClient, status: 6 });
+      await expect(update({ status: 7 }, client)).rejects.toThrow(AccessDeniedError);
+      await expect(update({ status: 7 }, professional)).resolves.toMatchObject({
+        status: 7,
+      });
+    });
+    it("Should ignore another time in the answer to what the salon proposed", async () => {
+      mockRepo.loadRequest.mockResolvedValue({ ...future, ...byClient, status: 5 });
+      await update({ status: 7, initDate: addDays(new Date(), 9) }, client);
+      const [, changes] = mockRepo.updateRequest.mock.calls[0];
+      expect(changes).not.toHaveProperty("initDate");
+    });
+  });
+
+  describe("several services", () => {
+    const booking = { serviceId: "a", serviceIds: ["a", "b"] };
+    it("Should count each service when it is finished", async () => {
+      mockRepo.loadRequest.mockResolvedValue({ ...past, ...booking });
+      await update({ status: 10 });
+      expect(
+        mockService.incrementAppointmentsTotal.mock.calls.map(([{ fields }]) => fields._id)
+      ).toEqual(["a", "b"]);
+    });
+    it("Should book the time to clean of the service that needs more", async () => {
+      mockRepo.loadRequest.mockResolvedValue({ ...future, ...booking });
+      mockService.loadService.mockImplementation(async ({ fields }: any) => ({
+        ...fakeServiceEntity,
+        duration: 60,
+        intervalMinutes: fields._id === "a" ? 10 : 25,
+      }));
+      await update({ status: 1 });
+      expect(mockAppointment.addAppointment).toHaveBeenCalledWith(
+        expect.objectContaining({
+          ...booking,
+          endDate: future.endDate,
+          busyUntil: new Date(new Date(future.endDate).getTime() + 25 * 60000),
+        })
+      );
+    });
+    it("Should keep the list when the same service comes back", async () => {
+      mockRepo.loadRequest.mockResolvedValue({ ...future, ...booking });
+      await update({ status: 5, serviceId: "a" });
+      const [, changes] = mockRepo.updateRequest.mock.calls[0];
+      expect(changes).not.toHaveProperty("serviceIds");
+      expect(validateAvailableTimes).toHaveBeenCalledWith(
+        expect.objectContaining(booking)
+      );
+    });
+    it("Should change the whole list when the service changes", async () => {
+      mockRepo.loadRequest.mockResolvedValue({ ...future, ...booking });
+      await update({ status: 5, serviceId: "c" });
+      const [, changes] = mockRepo.updateRequest.mock.calls[0];
+      expect(changes).toMatchObject({
+        serviceId: "c",
+        serviceIds: ["c"],
+        serviceName: "Service c",
+      });
+    });
+    it("Should refuse a service that does not exist", async () => {
+      mockRepo.loadRequest.mockResolvedValue(future);
+      mockService.loadService.mockResolvedValue(null);
+      await expect(update({ status: 5, serviceId: "gone" })).rejects.toThrow(
+        new InvalidParamError("serviceId")
+      );
     });
   });
 

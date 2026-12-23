@@ -200,7 +200,8 @@ describe("Route api/request", () => {
       expect(responseBodyAdd?.endDate).toEqual("2043-02-23T17:15:00.000Z");
       expect(responseBodyAdd?.initDate).toBe("2043-02-23T17:00:00.000Z");
       expect(responseBodyAdd?.message).toBe("any_email2@mail.com");
-      expect(responseBodyAdd?.ownerId).toBe(_id.toString());
+      // The body may bring the id of the owner's user: the business is what is stored
+      expect(responseBodyAdd?.ownerId).toBe(ownerId.toString());
       expect(responseBodyAdd?.professionalId).toBe(professionalId.toString());
       expect(responseBodyAdd?.serviceId).toBe(serviceId.toString());
       expect(responseBodyAdd?.status).toBe(0);

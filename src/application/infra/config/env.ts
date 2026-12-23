@@ -4,6 +4,15 @@ import { z } from "zod";
 const WOOVI_PUBLIC_KEY =
   "LS0tLS1CRUdJTiBQVUJMSUMgS0VZLS0tLS0KTUlHZk1BMEdDU3FHU0liM0RRRUJBUVVBQTRHTkFEQ0JpUUtCZ1FDLytOdElranpldnZxRCtJM01NdjNiTFhEdApwdnhCalk0QnNSclNkY2EzcnRBd01jUllZdnhTbmQ3amFnVkxwY3RNaU94UU84aWVVQ0tMU1dIcHNNQWpPL3paCldNS2Jxb0c4TU5waS91M2ZwNnp6MG1jSENPU3FZc1BVVUcxOWJ1VzhiaXM1WloySVpnQk9iV1NwVHZKMGNuajYKSEtCQUE4MkpsbitsR3dTMU13SURBUUFCCi0tLS0tRU5EIFBVQkxJQyBLRVktLS0tLQo=";
 
+const isTimeZone = (timeZone: string): boolean => {
+  try {
+    new Intl.DateTimeFormat("en", { timeZone });
+    return true;
+  } catch (error) {
+    return false;
+  }
+};
+
 export const envSchema = z.object({
   mongoUri: z
     .string()
@@ -11,6 +20,11 @@ export const envSchema = z.object({
     .default("mongodb://127.0.0.1:56328"),
   jwtSecret: z.string().default("secret"),
   jwtRefreshSecret: z.string().default("secret-refresh"),
+  /** A stolen access token works until it expires; the session is renewed without a login. */
+  jwtExpiresIn: z
+    .string()
+    .regex(/^\d+[smhd]$/, { message: "JWT_EXPIRES_IN inválido" })
+    .default("1h"),
   appUrl: z.string().url({ message: "APP_URL inválida" }).default("http://localhost:3000"),
   resendApiKey: z.string().optional(),
   redisPort: z.coerce.number().default(6379),
@@ -29,6 +43,11 @@ export const envSchema = z.object({
       errorMap: () => ({ message: "O ambiente deve ser development, test ou production" }),
     })
     .default("development"),
+  /** Zone of the business hours of the salons, whatever the zone of the server. */
+  businessTimezone: z
+    .string()
+    .refine(isTimeZone, { message: "BUSINESS_TIMEZONE inválido" })
+    .default("America/Sao_Paulo"),
   uploadProvider: z.enum(["cloudflare_r2"]).default("cloudflare_r2"),
   googleMapsKey: z.string().default(""),
   kafkaUsername: z.string().default(""),
@@ -64,11 +83,13 @@ const mapEnv = (source: Source) => ({
   mongoUri: source.MONGO_URL_PROD,
   jwtSecret: source.JWT_SECRET,
   jwtRefreshSecret: source.JWT_REFRESH_SECRET,
+  jwtExpiresIn: source.JWT_EXPIRES_IN,
   appUrl: source.APP_URL,
   resendApiKey: source.RESEND_API_KEY,
   port: source.PORT,
   trustProxy: source.TRUST_PROXY,
   environment: source.NODE_ENV,
+  businessTimezone: source.BUSINESS_TIMEZONE,
   redisPort: source.REDIS_PORT,
   redisUrl: source.REDIS_URL,
   redisPassword: source.REDIS_PASSWORD,

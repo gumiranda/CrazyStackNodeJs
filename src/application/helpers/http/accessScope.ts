@@ -24,6 +24,27 @@ export const scopeToUser = (
 };
 
 /**
+ * Same as `scopeToUser`, for the records of the agenda: the owner has the ones of the
+ * business, a professional the ones where they work, everyone else the ones they created.
+ */
+export const teamScope = (httpRequest: HttpRequest<any>, fields: any = {}): any => {
+  const { userId, userLogged } = httpRequest ?? {};
+  if (userLogged?.role === "professional") {
+    return { ...fields, professionalId: userId };
+  }
+  return userLogged?.role === "owner" && userLogged?.ownerId
+    ? // Old requests, and what came from them, hold the id of the owner's user
+      { ...fields, ownerId: { $in: [userLogged.ownerId, userId] } }
+    : scopeToUser(httpRequest, fields);
+};
+
+/** The requests where the user takes part, whoever created them. */
+export const requestScope = (httpRequest: HttpRequest<any>, fields: any = {}): any =>
+  httpRequest?.userLogged?.role === "client"
+    ? { ...fields, clientUserId: httpRequest.userId }
+    : teamScope(httpRequest, fields);
+
+/**
  * Refuses a body that writes in the name of another business. `ownerId` may hold the id
  * of the business or of the owner's user, like in the requests.
  */

@@ -6,6 +6,7 @@ import {
   badRequest,
   ok,
 } from "@/application/helpers";
+import { teamScope } from "@/application/helpers/http/accessScope";
 import { Controller } from "@/application/infra/contracts";
 import { LoadAppointmentByPage } from "@/slices/appointment/useCases";
 
@@ -27,13 +28,7 @@ export class LoadAppointmentByPageController extends Controller {
       typeSort = "asc",
       ...rest
     } = httpRequest?.query || {};
-    const fields =
-      httpRequest?.userLogged?.role === "admin"
-        ? rest
-        : {
-            ...rest,
-            createdById: httpRequest?.userId,
-          };
+    const fields = teamScope(httpRequest, rest);
     const sort = { [sortBy]: typeSort === "asc" ? 1 : -1 };
     const options = { sort, page };
     const appointmentLoaded = await this.loadAppointmentByPage({

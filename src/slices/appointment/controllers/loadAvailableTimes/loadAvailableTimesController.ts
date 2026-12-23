@@ -21,7 +21,11 @@ export class LoadAvailableTimesController extends Controller {
     if (errors?.length > 0) {
       return badRequest(errors);
     }
-    const appointmentLoaded = await this.loadAvailableTimes(httpRequest?.query);
+    const { serviceIds, ...query } = httpRequest?.query ?? {};
+    const appointmentLoaded = await this.loadAvailableTimes({
+      ...query,
+      ...(serviceIds ? { serviceIds: serviceIds.split(",") } : {}),
+    });
     return ok(appointmentLoaded);
   }
 }

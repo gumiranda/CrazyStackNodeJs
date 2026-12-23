@@ -1,3 +1,7 @@
+// Some specs write local dates. The rules of the agenda do not depend on it: run them with
+// `TZ=Asia/Tokyo yarn test:spec helpers/date appointment` to check.
+process.env.TZ ??= "America/Sao_Paulo";
+
 module.exports = {
   bail: 1,
   clearMocks: true,

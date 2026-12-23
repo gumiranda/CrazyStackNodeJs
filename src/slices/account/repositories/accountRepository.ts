@@ -38,7 +38,10 @@ export class AccountRepository
   async loadAccount(query: Query): Promise<AccountData | null> {
     return this.repository.getOne(query?.fields ?? {}, query?.options ?? {});
   }
-  async updateAccount(query: Query, data: AccountData): Promise<AccountData | null> {
+  async updateAccount(
+    query: Query,
+    data: Partial<AccountData>
+  ): Promise<AccountData | null> {
     return this.repository.update(query?.fields ?? {}, data);
   }
 }

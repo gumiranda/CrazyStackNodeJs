@@ -30,12 +30,9 @@ export class VerifyEmailController extends Controller {
       fields: { email },
       options: { projection: { password: 0 } },
     });
-    if (!user) {
-      return forbidden(new InvalidParamError("email"));
-    }
     const token = hashToken(code);
-    const isExpired = new Date(user.tokenExpiresAt ?? 0) < new Date();
-    if (user.token !== token || isExpired) {
+    const isExpired = new Date(user?.tokenExpiresAt ?? 0) < new Date();
+    if (user?.token !== token || isExpired) {
       return forbidden(new InvalidParamError("code"));
     }
     const userUpdated = await this.updateUser(

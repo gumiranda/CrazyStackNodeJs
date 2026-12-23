@@ -10,6 +10,7 @@ import {
   startApi,
 } from "@/application/helpers/mocks/scenario";
 import { makeRecord } from "@/application/helpers/mocks/records";
+import { WooviPaymentGateway } from "@/application/infra/payment/WooviAdapter";
 
 jest.setTimeout(500000);
 jest.mock("deep-email-validator", () => {
@@ -36,8 +37,8 @@ describe("Fields that only the server decides", () => {
     await api(null, "POST", "/auth/signup", {
       name: "Invasor",
       email: "invasor@example.com",
-      password: "123456",
-      passwordConfirmation: "123456",
+      password: "12345678",
+      passwordConfirmation: "12345678",
       role: "owner",
       coord: { type: "Point", coordinates: [0, 0] },
       ownerId: String(victim.ownerId),
@@ -58,8 +59,8 @@ describe("Fields that only the server decides", () => {
     const body = {
       name: "Profissional",
       email: "novo@example.com",
-      password: "123456",
-      passwordConfirmation: "123456",
+      password: "12345678",
+      passwordConfirmation: "12345678",
       role: "professional",
       serviceIds: [String(salon.service._id)],
       ownerId: String(victim.ownerId),
@@ -76,8 +77,8 @@ describe("Fields that only the server decides", () => {
     const { status } = await api(client, "POST", "/user/add", {
       name: "Falso",
       email: "falso@example.com",
-      password: "123456",
-      passwordConfirmation: "123456",
+      password: "12345678",
+      passwordConfirmation: "12345678",
       role: "professional",
       serviceIds: [],
     });
@@ -147,6 +148,29 @@ describe("Fields that only the server decides", () => {
       expect({ name, status }).toEqual({ name, status: 403 });
       expect(await find(name, { name: "alheio" })).toHaveLength(0);
     }
+  });
+  test("the payment gateway should only receive what the API knows", async () => {
+    const createCustomer = jest
+      .spyOn(WooviPaymentGateway.prototype, "createCustomer")
+      .mockImplementation(async (body: any) => ({ customer: { name: body.name } }));
+    const person = await makePerson("owner");
+    const body = {
+      name: "Dona",
+      email: "dona@example.com",
+      cpf: "00000000000",
+      phone: "11999999999",
+      correlationID: String(newId()),
+      taxID: "00000000000",
+      address: { city: "São Paulo" },
+    };
+    const forged = { active: true, gatewayDetails: { paid: true }, discount: 100 };
+    const { status } = await api(person, "POST", "/customer/add", { ...body, ...forged });
+    expect(status).toBe(200);
+    expect(createCustomer).toHaveBeenCalledWith({
+      ...body,
+      createdById: expect.anything(),
+    });
+    createCustomer.mockRestore();
   });
   test("nobody should post or like as someone else", async () => {
     const me = await makePerson("client", { slug: "me" });

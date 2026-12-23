@@ -5,7 +5,7 @@ const bool = { type: "boolean" };
 const int = { type: "integer" };
 const num = { type: "number" };
 const ID = "([0-9a-fA-F]{24}|[0-9a-fA-F-]{36})";
-const ids = { type: "string", pattern: `^${ID}(,${ID})*$` };
+export const idsSchema = { type: "string", pattern: `^${ID}(,${ID})*$` };
 
 type ListFilters = Record<string, { type: string; pattern?: string }>;
 
@@ -114,6 +114,7 @@ export const listFilters = {
   },
   Ride: { ...named, ...period, requestId: text, driverUserType: text, status: int },
   RouteDriver: { ...named, routeId: text, status: text },
+  ScheduleBlock: { ...base, ...period, name: text, ownerId: text, professionalId: text },
   Service: {
     ...named,
     categoryId: text,
@@ -141,7 +142,7 @@ export const listFilters = {
     ownerId: text,
     myOwnerId: text,
     photoId: text,
-    serviceIds: ids,
+    serviceIds: idsSchema,
     city: text,
     uf: text,
     appointmentsTotal: int,

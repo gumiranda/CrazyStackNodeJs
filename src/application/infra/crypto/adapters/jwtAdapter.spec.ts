@@ -21,6 +21,7 @@ describe("jwtAdapter", () => {
       await sut.generate("any_id");
       expect(signSpy).toHaveBeenCalledWith({ _id: "any_id" }, "secret", {
         expiresIn: "1d",
+        jwtid: expect.stringMatching(/^[\w-]{12}$/),
       });
       expect(signSpy).toHaveBeenCalledTimes(1);
     });

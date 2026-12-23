@@ -1,3 +1,4 @@
+import { newPasswordSchema } from "../auth/authSchema";
 import { coordSchema } from "@/application/types/coord";
 import { idSchema } from "@/application/types/id";
 import { listFilters, listQuerySchema } from "../listQuerySchema";
@@ -15,7 +16,7 @@ const bodyAddUserJsonSchema = {
       enum: ["professional"],
     },
     photoId: idSchema,
-    password: { type: "string" },
+    password: newPasswordSchema,
     passwordConfirmation: { type: "string" },
     serviceIds: { type: "array", items: idSchema },
     coord: coordSchema,

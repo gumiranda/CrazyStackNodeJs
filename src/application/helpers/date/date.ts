@@ -1,22 +1,4 @@
-import {
-  cloneDate,
-  dayOfWeek,
-  differenceInMinutes,
-  eachMinuteOfInterval,
-  endOfDay,
-  formatISO,
-  intervalsOverlapping,
-  isBefore,
-  isToday,
-  parseISO,
-  setHours,
-  setMili,
-  setMinutes,
-  setSeconds,
-  startOfDay,
-  subHours,
-  trataTimezone,
-} from "@/application/helpers/dateFns";
+import { formatInTimeZone, zonedTimeToUtc } from "date-fns-tz";
 import { env } from "@/application/infra/config/env";
 import { OwnerAppointmentInfo } from "@/slices/appointment/entities";
 
@@ -62,47 +44,18 @@ export type GetArrayTimesInput = {
   dateQuery: Date;
   appointments: Array<any>;
   duration: number;
+  /** Minutes that the professional needs free after this service, to clean and prepare. */
+  interval?: number;
+  /** Days off, holidays and pauses. */
+  blocks?: Schedule[];
 };
 export type AvailableTimesModel = {
   timeAvailable: Array<any>;
   timeAvailableProfessional: Array<any>;
 };
-export type FirstStepInput = {
-  hourStart: Date;
-  hourEnd: Date;
-  hourLunchStart: Date | null;
-  hourLunchEnd: Date | null;
-  haveLunchTime: boolean;
-  initDate: Date;
-  endDate: Date;
-  haveOnlyOneAppointment: boolean;
-  dateQuery: Date;
-  timeAvailableProfessional: Array<any>;
-};
-export type SecondStepInput = {
-  hourStart: Date;
-  hourEnd: Date;
-  hourLunchStart: Date | null;
-  hourLunchEnd: Date | null;
-  haveLunchTime: boolean;
-  dateQuery: Date;
-  timeAvailableProfessional: Array<any>;
-  appointments: Array<any>;
-};
-export type AddTimeInArrayInput = {
-  initDate: Date | string;
-  endDate: Date | string;
-  array: Array<any>;
-  dateQuery: Date;
-};
 export type Schedule = {
   initDate: any;
   endDate: any;
-};
-export type CalculateTimeAvailableInput = {
-  timeAvailableProfessional: Array<any>; // Disponibilidade do profissional
-  duration: number;
-  timeAvailable: Array<any>;
 };
 export const getHoursObject = (
   getHoursInput: GetHoursObjectInput
@@ -151,24 +104,38 @@ export const getHoursObject = (
   }
   return { hourStart: [], hourEnd: [], hourLunchStart: [], hourLunchEnd: [] };
 };
-/** Production runs in UTC and the business hours are in Brazilian time (UTC-3). */
-const businessHoursOffset = () => (env.environment === "production" ? 3 : 0);
+const MINUTE = 60 * 1000;
+const ISO_WITH_ZONE = "yyyy-MM-dd'T'HH:mm:ssXXX";
 
-/** Day (as `queryDateGenerator` expects it) whose business hours can contain the date. */
-export const startOfBusinessDay = (date: Date): Date =>
-  startOfDay(subHours(date, businessHoursOffset()));
+/**
+ * The business hours are a wall clock in the time zone of the salons (BUSINESS_TIMEZONE),
+ * wherever the server runs. Every calculation of day, week day and hour goes through here.
+ */
+const inBusinessZone = (date: number | Date, pattern: string): string =>
+  formatInTimeZone(date, env.businessTimezone, pattern);
 
-export const getDateWithCustomHourAndMinutes = (
-  getDateWithCustomHourAndMinutesInput: GetDateWithCustomHourAndMinutesInput
-): Date => {
-  const { hours, minutes, date } = getDateWithCustomHourAndMinutesInput;
-  let dateAux = cloneDate(date);
-  dateAux = setHours(dateAux, hours + businessHoursOffset());
-  dateAux = setMinutes(dateAux, minutes);
-  dateAux = setMili(dateAux, 0);
-  dateAux = setSeconds(dateAux, 0);
-  return cloneDate(dateAux);
+export const getDateWithCustomHourAndMinutes = ({
+  hours,
+  minutes,
+  date,
+}: GetDateWithCustomHourAndMinutesInput): Date => {
+  const day = inBusinessZone(date, "yyyy-MM-dd");
+  // 24:00 is the midnight that ends the day
+  const wallClock = new Date(`${day}T00:00:00.000Z`).setUTCHours(hours, minutes);
+  const result = zonedTimeToUtc(
+    new Date(wallClock).toISOString().slice(0, 19),
+    env.businessTimezone
+  );
+  // An hour skipped by the daylight saving time: 00:00 that does not exist becomes 01:00
+  const skipped =
+    wallClock - Date.parse(inBusinessZone(result, "yyyy-MM-dd'T'HH:mm:ss'Z'"));
+  return skipped > 0 ? new Date(result.getTime() + skipped) : result;
 };
+
+/** First instant of the day of the salon that contains the date. */
+export const startOfBusinessDay = (date: Date): Date =>
+  getDateWithCustomHourAndMinutes({ date, hours: 0, minutes: 0 });
+
 export const mapBusinessHours = (
   businessHoursInput: BusinessHoursInput
 ): BusinessHoursOutput | null => {
@@ -231,335 +198,102 @@ export const mapBusinessHours = (
     haveLunchTime: false,
   };
 };
+const toInterval = ({ initDate, endDate }: Schedule, before = 0): [number, number] => [
+  new Date(initDate).getTime() - before,
+  new Date(endDate).getTime(),
+];
+/** What is left of the free intervals without the busy one. */
+const subtract = (free: [number, number][], [start, end]: [number, number]) =>
+  free.flatMap(([init, finish]): [number, number][] =>
+    end <= init || start >= finish
+      ? [[init, finish]]
+      : [
+          ...(start > init ? [[init, start] as [number, number]] : []),
+          ...(end < finish ? [[end, finish] as [number, number]] : []),
+        ]
+  );
+
+/**
+ * Free time of the professional in the day of `dateQuery`, from that instant on: the
+ * business hours minus lunch, blocks and appointments. `timeAvailable` are the times
+ * offered to the client, one after the other in each gap.
+ */
 export const getArrayTimes = (
   getArrayTimesInput: GetArrayTimesInput
 ): AvailableTimesModel => {
-  const { infoOwner, dayOfWeekFound, dateQuery, appointments, duration } =
-    getArrayTimesInput || {};
-  const timeAvailable: any = [];
-  const timeAvailableProfessional: any = [];
-  const businessHours: BusinessHoursOutput | null = mapBusinessHours({
+  const {
     infoOwner,
     dayOfWeekFound,
     dateQuery,
-  });
+    appointments,
+    duration,
+    interval = 0,
+    blocks = [],
+  } = getArrayTimesInput || {};
+  const businessHours = getArrayTimesInput
+    ? mapBusinessHours({ infoOwner, dayOfWeekFound, dateQuery })
+    : null;
   if (!businessHours) {
     //Nao tem horário cadastrado(disponível)
-    return { timeAvailable, timeAvailableProfessional };
+    return { timeAvailable: [], timeAvailableProfessional: [] };
   }
-  const { hourStart, hourEnd, hourLunchStart, hourLunchEnd, haveLunchTime } =
-    businessHours;
-  if (appointments?.length > 0) {
-    const haveOnlyOneAppointment = appointments.length === 1;
-    const [firstAppointment] = appointments;
-    const { initDate, endDate } = firstAppointment;
-    firstStep({
-      hourStart,
-      hourEnd,
-      hourLunchStart,
-      hourLunchEnd,
-      haveLunchTime,
-      initDate,
-      endDate,
-      haveOnlyOneAppointment,
-      dateQuery,
-      timeAvailableProfessional,
-    });
-    if (!haveOnlyOneAppointment) {
-      secondStep({
-        hourStart,
-        hourEnd,
-        hourLunchStart,
-        hourLunchEnd,
-        haveLunchTime,
-        dateQuery,
-        timeAvailableProfessional,
-        appointments,
-      });
+  const { hourStart, hourEnd, hourLunchStart, hourLunchEnd } = businessHours;
+  const from = new Date(dateQuery).getTime();
+  const busy = [
+    ...(hourLunchStart && hourLunchEnd
+      ? [toInterval({ initDate: hourLunchStart, endDate: hourLunchEnd })]
+      : []),
+    ...blocks.map((block) => toInterval(block)),
+    // The interval after this service has to end before the next appointment
+    ...(appointments ?? []).map((booked) => toInterval(booked, interval * MINUTE)),
+  ];
+  const gaps = busy
+    .reduce(subtract, [[hourStart.getTime(), hourEnd.getTime()]] as [number, number][])
+    .filter(([, end]) => end > from);
+  const timeAvailable = gaps.flatMap(([start, end]) => {
+    const times: { time: Date; available: boolean }[] = [];
+    if (duration > 0) {
+      for (
+        let time = start;
+        time + duration * MINUTE <= end;
+        time += (duration + interval) * MINUTE
+      ) {
+        if (time >= from) times.push({ time: new Date(time), available: true });
+      }
     }
-  } else {
-    if (haveLunchTime) {
-      addTimeInArray({
-        initDate: hourStart,
-        endDate: hourLunchStart as any,
-        dateQuery,
-        array: timeAvailableProfessional,
-      });
-      addTimeInArray({
-        initDate: hourLunchEnd as any,
-        endDate: hourEnd,
-        dateQuery,
-        array: timeAvailableProfessional,
-      });
-    } else {
-      addTimeInArray({
-        initDate: hourStart,
-        endDate: hourEnd,
-        dateQuery,
-        array: timeAvailableProfessional,
-      });
-    }
-  }
-  calculateTimeAvailable({
-    timeAvailableProfessional,
-    duration,
+    return times;
+  });
+  return {
     timeAvailable,
-  });
-  return { timeAvailable, timeAvailableProfessional };
+    timeAvailableProfessional: gaps.map(([start, end]) => ({
+      initDate: new Date(Math.max(start, from)),
+      endDate: new Date(end),
+    })),
+  };
 };
-export const firstStep = (firstStepInput: FirstStepInput): void => {
-  const {
-    hourStart,
-    hourEnd,
-    hourLunchStart,
-    hourLunchEnd,
-    haveLunchTime,
-    initDate,
-    endDate,
-    haveOnlyOneAppointment,
-    dateQuery,
-    timeAvailableProfessional,
-  } = firstStepInput || {};
-  if (haveLunchTime === true) {
-    const insideFirstHalf = intervalsOverlapping(
-      // Saber se esta antes do horário de almoço
-      initDate,
-      endDate,
-      hourStart,
-      hourLunchStart
-    );
-    const insideSecondHalf = intervalsOverlapping(
-      // Saber se esta depois do horário de almoço
-      initDate,
-      endDate,
-      hourLunchEnd,
-      hourEnd
-    );
-    if (insideFirstHalf) {
-      addTimeInArray({
-        initDate: hourStart,
-        endDate: parseISO(initDate as any),
-        dateQuery,
-        array: timeAvailableProfessional,
-      });
-      if (haveOnlyOneAppointment) {
-        addTimeInArray({
-          initDate: parseISO(endDate as any),
-          endDate: hourLunchStart as any,
-          dateQuery,
-          array: timeAvailableProfessional,
-        });
-        addTimeInArray({
-          initDate: hourLunchEnd as any,
-          endDate: hourEnd,
-          dateQuery,
-          array: timeAvailableProfessional,
-        });
-      }
-    } else if (insideSecondHalf) {
-      addTimeInArray({
-        initDate: hourStart,
-        endDate: hourLunchStart as any,
-        dateQuery,
-        array: timeAvailableProfessional,
-      });
-      addTimeInArray({
-        initDate: hourLunchEnd as any,
-        endDate: parseISO(initDate as any),
-        dateQuery,
-        array: timeAvailableProfessional,
-      });
-      if (haveOnlyOneAppointment) {
-        addTimeInArray({
-          initDate: parseISO(endDate as any),
-          endDate: hourEnd,
-          dateQuery,
-          array: timeAvailableProfessional,
-        });
-      }
-    }
-  } else {
-    addTimeInArray({
-      initDate: hourStart,
-      endDate: parseISO(initDate as any),
-      dateQuery,
-      array: timeAvailableProfessional,
-    });
-    if (haveOnlyOneAppointment) {
-      addTimeInArray({
-        initDate: parseISO(endDate as any),
-        endDate: hourEnd,
-        dateQuery,
-        array: timeAvailableProfessional,
-      });
-    }
-  }
-};
-export const secondStep = (secondStepInput: SecondStepInput): void => {
-  const {
-    hourStart,
-    hourEnd,
-    hourLunchStart,
-    hourLunchEnd,
-    haveLunchTime,
-    dateQuery,
-    timeAvailableProfessional,
-    appointments,
-  } = secondStepInput || {};
-  appointments?.forEach((schedule: Schedule, index: number) => {
-    const { initDate: initDateAux, endDate: endDateAux } = schedule;
-    const initDateNext = appointments[index + 1]?.initDate;
-    const endDateNext = appointments[index + 1]?.endDate;
-    const hasNext = initDateNext && endDateNext;
-
-    if (!haveLunchTime) {
-      // Se não tiver horário de almoço
-      if (!hasNext) {
-        // Se não tiver próximo agendamento é o ultimo
-        addTimeInArray({
-          initDate: parseISO(endDateAux as any),
-          endDate: hourEnd,
-          dateQuery,
-          array: timeAvailableProfessional,
-        });
-      } else {
-        addTimeInArray({
-          initDate: parseISO(endDateAux as any),
-          endDate: parseISO(initDateNext as any),
-          dateQuery,
-          array: timeAvailableProfessional,
-        });
-      }
-    } else {
-      const insideFirstHalfAux = intervalsOverlapping(
-        initDateAux,
-        endDateAux,
-        hourStart,
-        hourLunchStart
-      );
-      const insideSecondHalfAux = intervalsOverlapping(
-        initDateAux,
-        endDateAux,
-        hourLunchEnd,
-        hourEnd
-      );
-      const nextInsideFirstHalf =
-        hasNext &&
-        intervalsOverlapping(initDateNext, endDateNext, hourStart, hourLunchStart);
-
-      const nextInsideSecondHalf =
-        hasNext && intervalsOverlapping(initDateNext, endDateNext, hourLunchEnd, hourEnd);
-
-      if (insideFirstHalfAux) {
-        if (!hasNext) {
-          addTimeInArray({
-            initDate: parseISO(endDateAux as any),
-            endDate: hourLunchStart as any,
-            dateQuery,
-            array: timeAvailableProfessional,
-          });
-          addTimeInArray({
-            // Se to na primeira metade e so o ultimo posso fechar a segunda metade
-            initDate: hourLunchEnd as any,
-            endDate: hourEnd,
-            dateQuery,
-            array: timeAvailableProfessional,
-          });
-        } else {
-          if (nextInsideFirstHalf) {
-            addTimeInArray({
-              initDate: parseISO(endDateAux as any),
-              endDate: parseISO(initDateNext as any),
-              dateQuery,
-              array: timeAvailableProfessional,
-            });
-          } else if (nextInsideSecondHalf) {
-            addTimeInArray({
-              initDate: parseISO(endDateAux as any),
-              endDate: hourLunchStart as any,
-              dateQuery,
-              array: timeAvailableProfessional,
-            });
-            addTimeInArray({
-              initDate: hourLunchEnd as any,
-              endDate: parseISO(initDateNext as any),
-              dateQuery,
-              array: timeAvailableProfessional,
-            });
-          }
-        }
-      } else if (insideSecondHalfAux) {
-        if (!hasNext) {
-          addTimeInArray({
-            initDate: parseISO(endDateAux as any),
-            endDate: hourEnd,
-            dateQuery,
-            array: timeAvailableProfessional,
-          });
-        } else if (nextInsideSecondHalf) {
-          addTimeInArray({
-            initDate: parseISO(endDateAux as any),
-            endDate: parseISO(initDateNext as any),
-            dateQuery,
-            array: timeAvailableProfessional,
-          });
-        }
-      }
-    }
-  });
-};
-export const addTimeInArray = (addTimeInArrayInput: AddTimeInArrayInput): void => {
-  // Função para adicionar um intervalo de tempo em um array
-  const { initDate, endDate, dateQuery, array } = addTimeInArrayInput || {};
-  if (
-    (initDate &&
-      endDate &&
-      initDate instanceof Date &&
-      endDate instanceof Date &&
-      differenceInMinutes(initDate, endDate) < 0 && // Verifica se a data inicial é menor que a data final
-      differenceInMinutes(initDate, dateQuery) > 0) || //Data inicial é maior que a data de requisição
-    (initDate &&
-      endDate &&
-      differenceInMinutes(parseISO(initDate as string), parseISO(endDate as string)) < 0 &&
-      differenceInMinutes(parseISO(initDate as string), dateQuery) > 0)
-  ) {
-    array.push({ initDate, endDate });
-  }
-};
-export const calculateTimeAvailable = (
-  calculateTimeAvailableInput: CalculateTimeAvailableInput
-): void => {
-  const { timeAvailable, duration, timeAvailableProfessional } =
-    calculateTimeAvailableInput;
-  timeAvailableProfessional.forEach((scheduleTime: Schedule) => {
-    const { initDate, endDate } = scheduleTime;
-    if (differenceInMinutes(endDate, initDate) >= duration) {
-      const arrayBroken = eachMinuteOfInterval(
-        { start: initDate, end: endDate },
-        { step: duration }
-      );
-      arrayBroken.pop(); //Descarta a ultima posição porque duplica
-      for (const time of arrayBroken) {
-        timeAvailable.push({ time, available: true });
-      }
-    }
-  });
-};
+/** The day of the salon that contains the date; from now on when it is today. */
 export const queryDateGenerator = (date: string): QueryDate | null => {
-  const dateRequest = trataTimezone(new Date(date));
-  if (!isBefore(dateRequest, startOfBusinessDay(new Date()))) {
-    let dateQuery;
-    if (isToday(dateRequest)) {
-      dateQuery = cloneDate(dateRequest);
-    } else {
-      dateQuery = startOfDay(dateRequest);
-    }
-    const dayOfWeekFound = dayOfWeek(dateQuery);
-    const endDay = formatISO(subHours(endOfDay(dateRequest), -businessHoursOffset()));
-    const initDay = formatISO(subHours(startOfDay(dateRequest), -businessHoursOffset()));
-    return { dayOfWeekFound, endDay, initDay, dateQuery };
+  // A day without the time is a day of the salon, wherever the client is
+  const requested = /^\d{4}-\d{2}-\d{2}$/.test(date)
+    ? zonedTimeToUtc(date, env.businessTimezone)
+    : new Date(date);
+  const now = new Date();
+  const today = startOfBusinessDay(now);
+  if (isNaN(requested.getTime()) || requested < today) {
+    return null;
   }
-  return null;
+  const startOfRequested = startOfBusinessDay(requested);
+  const isToday = startOfRequested.getTime() === today.getTime();
+  const endOfRequested = new Date(
+    getDateWithCustomHourAndMinutes({ date: requested, hours: 24, minutes: 0 }).getTime() -
+      1
+  );
+  return {
+    dayOfWeekFound: inBusinessZone(requested, "EEEE").toLowerCase(),
+    dateQuery: isToday ? (requested > now ? requested : now) : startOfRequested,
+    initDay: inBusinessZone(startOfRequested, ISO_WITH_ZONE),
+    endDay: inBusinessZone(endOfRequested, ISO_WITH_ZONE),
+  };
 };
 export const calculateDaysSinceRegister = (createdAt: string) => {
   if (!createdAt) return 9999;

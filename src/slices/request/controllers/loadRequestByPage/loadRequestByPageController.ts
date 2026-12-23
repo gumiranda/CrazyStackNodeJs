@@ -6,6 +6,7 @@ import {
   badRequest,
   ok,
 } from "@/application/helpers";
+import { requestScope } from "@/application/helpers/http/accessScope";
 import { Controller } from "@/application/infra/contracts";
 import { LoadRequestByPage } from "@/slices/request/useCases";
 
@@ -27,15 +28,7 @@ export class LoadRequestByPageController extends Controller {
       typeSort = "asc",
       ...rest
     } = httpRequest?.query || {};
-    const fields =
-      httpRequest?.userLogged?.role === "admin"
-        ? rest
-        : httpRequest?.userLogged?.role === "owner"
-          ? {
-              ...rest,
-              createdForId: httpRequest?.userId,
-            }
-          : { ...rest, createdById: httpRequest?.userId };
+    const fields = requestScope(httpRequest, rest);
     const sort = { [sortBy]: typeSort === "asc" ? 1 : -1 };
     const options = { sort, page };
     const requestLoaded = await this.loadRequestByPage({

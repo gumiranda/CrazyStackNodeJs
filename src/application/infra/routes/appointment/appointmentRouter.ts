@@ -1,4 +1,4 @@
-import { authLogged } from "@/application/infra/middlewares";
+import { authLogged, authProfessional } from "@/application/infra/middlewares";
 import {
   addAppointmentAdapter,
   loadAppointmentAdapter,
@@ -20,7 +20,12 @@ import {
 
 async function appointment(fastify: any, options: any) {
   fastify.addHook("preHandler", authLogged());
-  fastify.post("/appointment/add", addAppointmentPostSchema, addAppointmentAdapter());
+  // A client books through /request/add, and the salon answers
+  fastify.post(
+    "/appointment/add",
+    { ...addAppointmentPostSchema, preHandler: authProfessional() },
+    addAppointmentAdapter()
+  );
   fastify.get("/appointment/load", loadAppointmentGetSchema, loadAppointmentAdapter());
   fastify.get("/appointment/loadInvoice", loadInvoiceSchema, loadInvoiceAdapter());
   fastify.get(

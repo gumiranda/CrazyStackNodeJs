@@ -1,6 +1,8 @@
 import { idSchema } from "@/application/types/id";
 import { listFilters, listQuerySchema } from "../listQuerySchema";
 
+const serviceIdsSchema = { type: "array", items: idSchema, maxItems: 10 };
+
 const bodyAddRequestJsonSchema = {
   type: "object",
   additionalProperties: false,
@@ -25,6 +27,7 @@ const bodyAddRequestJsonSchema = {
     message: { type: "string" },
     duration: { type: "number" },
     serviceId: idSchema,
+    serviceIds: serviceIdsSchema,
     ownerId: idSchema,
     clientId: idSchema,
     clientUserId: idSchema,
@@ -62,6 +65,7 @@ const addRequestResponse = {
     message: { type: "string" },
     duration: { type: "number" },
     serviceId: idSchema,
+    serviceIds: serviceIdsSchema,
     ownerId: idSchema,
     clientId: idSchema,
     clientUserId: idSchema,
@@ -107,6 +111,7 @@ const loadRequestResponse = {
     message: { type: "string" },
     duration: { type: "number" },
     serviceId: idSchema,
+    serviceIds: serviceIdsSchema,
     ownerId: idSchema,
     clientId: idSchema,
     clientUserId: idSchema,
@@ -172,6 +177,7 @@ const updateRequestResponse = {
     message: { type: "string" },
     duration: { type: "number" },
     serviceId: idSchema,
+    serviceIds: serviceIdsSchema,
     ownerId: idSchema,
     clientId: idSchema,
     clientUserId: idSchema,
@@ -199,6 +205,7 @@ const updateRequestBody = {
     message: { type: "string" },
     duration: { type: "number" },
     serviceId: idSchema,
+    serviceIds: serviceIdsSchema,
     professionalId: idSchema,
     endDate: { type: "string" },
     initDate: { type: "string" },
@@ -242,6 +249,7 @@ const loadRequestByPageResponse = {
           message: { type: "string" },
           duration: { type: "number" },
           serviceId: idSchema,
+          serviceIds: serviceIdsSchema,
           ownerId: idSchema,
           clientId: idSchema,
           clientUserId: idSchema,

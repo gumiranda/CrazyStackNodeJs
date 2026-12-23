@@ -22,10 +22,10 @@ export class AppointmentRepository
   constructor(private readonly repository: Repository) {}
 
   async addAppointment(appointment: AppointmentData): Promise<AppointmentData | null> {
-    const { active, initDate, endDate } = appointment ?? {};
+    const { active, initDate, endDate, busyUntil } = appointment ?? {};
     return this.repository.add(
       active && whiteLabel.database === "mongodb"
-        ? { ...appointment, slots: bookedSlots(initDate, endDate) }
+        ? { ...appointment, slots: bookedSlots(initDate, busyUntil ?? endDate) }
         : appointment
     );
   }

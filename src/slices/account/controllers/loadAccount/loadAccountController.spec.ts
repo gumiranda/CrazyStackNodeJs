@@ -6,16 +6,27 @@ import {
   unauthorized,
   Validation,
 } from "@/application/helpers";
+import { hashToken } from "@/application/helpers/utils/generateToken";
 import { MockProxy, mock } from "jest-mock-extended";
 import { LoadAccountController } from "./loadAccountController";
 import { fakeAccountEntity } from "@/slices/account/entities/AccountEntity.spec";
 import { Controller } from "@/application/infra/contracts";
+
+const inTime = (time: number) => new Date(Date.now() + time).toISOString();
+const session = {
+  ...fakeAccountEntity,
+  _id: "sessionId",
+  active: true,
+  expiresAt: "2099-01-01T00:00:00.000Z",
+};
 
 describe("LoadAccountController", () => {
   let testInstanceParams: any;
   let testInstance: LoadAccountController;
   let loadAccount: jest.Mock;
   let addAccount: jest.Mock;
+  let updateAccount: jest.Mock;
+  let deleteAccount: jest.Mock;
   let authentication: MockProxy<Authentication>;
   let validation: MockProxy<Validation>;
   beforeAll(async () => {
@@ -26,7 +37,9 @@ describe("LoadAccountController", () => {
     };
     MockDate.set(new Date());
     loadAccount = jest.fn();
-    loadAccount.mockResolvedValue(fakeAccountEntity);
+    loadAccount.mockResolvedValue(session);
+    updateAccount = jest.fn();
+    deleteAccount = jest.fn();
     addAccount = jest.fn();
     addAccount.mockResolvedValue(fakeAccountEntity);
     authentication = mock();
@@ -45,7 +58,9 @@ describe("LoadAccountController", () => {
       validation,
       loadAccount,
       addAccount,
-      authentication
+      authentication,
+      updateAccount,
+      deleteAccount
     );
   });
   it("should extends class Controller", async () => {
@@ -61,8 +76,7 @@ describe("LoadAccountController", () => {
     expect(loadAccount).toHaveBeenCalledWith({
       fields: {
         createdById: testInstanceParams.userId,
-        refreshToken: testInstanceParams.headers.refreshtoken,
-        isFutureexpiresAt: new Date(),
+        refreshToken: hashToken(testInstanceParams.headers.refreshtoken),
       },
       options: {},
     });
@@ -80,9 +94,9 @@ describe("LoadAccountController", () => {
     expect(addAccount).toHaveBeenCalledWith({
       createdById: testInstanceParams.userId,
       name: fakeAccountEntity?.name,
-      refreshToken: "fakeRefreshToken",
+      refreshToken: hashToken("fakeRefreshToken"),
       active: true,
-      expiresAt: addDays(new Date(), 1),
+      expiresAt: addDays(new Date(), 30),
     });
     expect(addAccount).toHaveBeenCalledTimes(1);
   });
@@ -104,5 +118,40 @@ describe("LoadAccountController", () => {
     authentication.authRefreshToken.mockResolvedValueOnce(null);
     const httpResponse = await testInstance.execute(testInstanceParams);
     expect(httpResponse).toEqual(unauthorized());
+  });
+  test("should give the place of the token to the new one, after a while", async () => {
+    await testInstance.execute(testInstanceParams);
+    expect(updateAccount).toHaveBeenCalledWith(
+      { fields: { _id: "sessionId", active: true }, options: {} },
+      { active: false, expiresAt: inTime(60 * 1000) }
+    );
+  });
+  test("should accept a token renewed by another tab right now", async () => {
+    loadAccount.mockResolvedValueOnce({ ...session, active: false, expiresAt: inTime(1) });
+    const { statusCode } = await testInstance.execute(testInstanceParams);
+    expect(statusCode).toBe(200);
+    // The time that the old token still has does not start again
+    expect(updateAccount).not.toHaveBeenCalled();
+    expect(deleteAccount).not.toHaveBeenCalled();
+  });
+  test("should close every session when a replaced token comes back late", async () => {
+    loadAccount.mockResolvedValueOnce({ ...session, active: false, expiresAt: inTime(0) });
+    await expect(testInstance.execute(testInstanceParams)).resolves.toEqual(
+      unauthorized()
+    );
+    expect(deleteAccount).toHaveBeenCalledWith({
+      fields: { createdById: testInstanceParams.userId },
+      options: {},
+    });
+    expect(addAccount).not.toHaveBeenCalled();
+  });
+  test("should only refuse a session that expired", async () => {
+    for (const expiresAt of [inTime(0), undefined]) {
+      loadAccount.mockResolvedValueOnce({ ...session, expiresAt });
+      await expect(testInstance.execute(testInstanceParams)).resolves.toEqual(
+        unauthorized()
+      );
+    }
+    expect(deleteAccount).not.toHaveBeenCalled();
   });
 });

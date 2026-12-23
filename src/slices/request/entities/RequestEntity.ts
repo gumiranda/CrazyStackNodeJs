@@ -12,6 +12,7 @@ export type RequestData = {
   updatedAt?: Date;
   message: string;
   serviceId: string;
+  serviceIds?: string[];
   ownerId: string;
   clientId: string;
   clientUserId?: string;
@@ -35,6 +36,8 @@ export type RequestData = {
   endDate: string;
   cancelledAt?: Date | null;
   duration?: number;
+  /** The same request, still waiting for an answer, exists only once in the database. */
+  pendingKey?: string;
   serviceName?: string;
   professionalName?: string;
   clientName?: string;
@@ -54,6 +57,7 @@ export class RequestEntity {
   updatedAt?: Date;
   message: string;
   serviceId: string;
+  serviceIds?: string[];
   ownerId: string;
   clientId: string;
   clientUserId?: string;
@@ -77,6 +81,8 @@ export class RequestEntity {
   endDate: string;
   cancelledAt?: Date | null;
   duration?: number;
+  /** The same request, still waiting for an answer, exists only once in the database. */
+  pendingKey?: string;
   serviceName?: string;
   professionalName?: string;
   clientName?: string;
@@ -89,6 +95,7 @@ export class RequestEntity {
     this.updatedAt = new Date();
     this.message = data.message;
     this.serviceId = data.serviceId;
+    this.serviceIds = data.serviceIds;
     this.ownerId = data.ownerId;
     this.clientId = data.clientId;
     this.clientUserId = data.clientUserId;
@@ -110,6 +117,7 @@ export class RequestEntity {
     this.order = data.order;
     this.ride = data.ride;
     this.duration = data.duration;
+    this.pendingKey = data.pendingKey;
     this.updatedById = null;
     this.updatedByRole = null;
     this.serviceName = data.serviceName;

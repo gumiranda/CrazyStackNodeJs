@@ -41,6 +41,7 @@ const BROKER_DOWN = new Error("connect ECONNREFUSED 127.0.0.1:5672");
 
 describe("Signup", () => {
   let api: Api;
+  let fastify: any;
   let stop: () => Promise<void>;
   let sequence = 0;
   const broker = sendMessage as jest.Mock;
@@ -53,7 +54,7 @@ describe("Signup", () => {
   };
   beforeAll(async () => {
     env.appUrl = "https://app.example.com";
-    ({ api, stop } = await startApi());
+    ({ fastify, api, stop } = await startApi());
   });
   afterAll(() => stop());
   beforeEach(async () => {
@@ -321,5 +322,27 @@ describe("Signup", () => {
     expect(statuses.slice(0, 10)).not.toContain(429);
     expect(statuses.slice(10)).toEqual([429, 429]);
     expect(await attempt("another@example.com")).not.toBe(429);
+  });
+  test("a list of e-mails from the same address should be blocked too", async () => {
+    const attempt = async (index: number, remoteAddress: string) => {
+      const { statusCode } = await fastify.inject({
+        method: "POST",
+        url: "/api/auth/login",
+        remoteAddress,
+        payload: {
+          email: `${index}@example.com`,
+          password: "x",
+          passwordConfirmation: "x",
+        },
+      });
+      return statusCode;
+    };
+    const statuses = [];
+    for (let index = 0; index < 102; index++) {
+      statuses.push(await attempt(index, "10.0.0.9"));
+    }
+    expect(statuses.slice(0, 100)).not.toContain(429);
+    expect(statuses.slice(100)).toEqual([429, 429]);
+    expect(await attempt(200, "10.0.0.10")).not.toBe(429);
   });
 });

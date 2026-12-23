@@ -4,3 +4,4 @@ export * from "./deleteRequest";
 export * from "./updateRequest";
 export * from "./updateRequestById";
 export * from "./loadRequestByPage";
+export * from "./expireRequests";

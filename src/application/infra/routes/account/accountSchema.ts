@@ -20,6 +20,19 @@ export const refreshGetSchema = {
     response: refreshResponse,
   },
 };
+export const logoutPostSchema = {
+  schema: {
+    headers: headersRefreshJsonSchema,
+    querystring: {
+      type: "object",
+      additionalProperties: false,
+      properties: { everywhere: { type: "boolean" } },
+    },
+    response: {
+      200: { type: "object", properties: { closed: { type: "boolean" } } },
+    },
+  },
+};
 
 const whoAmIResponse = {
   200: {

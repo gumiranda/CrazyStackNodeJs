@@ -8,6 +8,7 @@ import {
   unauthorized,
   ok,
 } from "@/application/helpers";
+import { hashToken } from "@/application/helpers/utils/generateToken";
 import { Controller } from "@/application/infra/contracts";
 import { LoadAccount } from "@/slices/account/useCases";
 import { LoadUser } from "@/slices/user/useCases";
@@ -29,7 +30,7 @@ export class WhoAmIController extends Controller {
     const accountExists = await this.loadAccount({
       fields: {
         createdById: httpRequest?.userId,
-        refreshToken: httpRequest?.headers?.refreshtoken,
+        refreshToken: hashToken(httpRequest?.headers?.refreshtoken),
         isFutureexpiresAt: new Date(),
       },
       options: {},

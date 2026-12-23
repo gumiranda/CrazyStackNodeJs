@@ -7,6 +7,7 @@ import {
   badRequest,
   ok,
 } from "@/application/helpers";
+import { assertOwnBusiness } from "@/application/helpers/http/accessScope";
 import { Controller } from "@/application/infra/contracts";
 import { AddAppointment } from "@/slices/appointment/useCases";
 
@@ -23,6 +24,7 @@ export class AddAppointmentController extends Controller {
     if (errors?.length > 0) {
       return badRequest(errors);
     }
+    assertOwnBusiness(httpRequest);
     const appointmentIsValid = await this.validateAvailableTimes({
       date: httpRequest?.body?.initDate,
       initDate: httpRequest?.body?.initDate,

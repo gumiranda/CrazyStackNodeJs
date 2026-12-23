@@ -112,6 +112,39 @@ docker compose -f docker-compose.test.yml down
 ```
 
 
+## Atualizando uma Instalação que Já Existe 🔄
+
+Faça um backup antes. Nada aqui é executado automaticamente, exceto os índices do MongoDB.
+
+1. **Variáveis**: compare o seu `.env` com o `.env-example`. Em produção a API não inicia se faltar alguma obrigatória, e mostra quais são.
+2. **MongoDB**: os índices são criados quando a API inicia. Se aparecer `ATTENTION: the index ... was not created` no log, existem dados duplicados (por exemplo, dois usuários com o mesmo e-mail): corrija e reinicie. Sem o índice, a regra não é garantida.
+3. **PostgreSQL**: rode o `scripts.sql` a partir da linha `-- INTEGRIDADE`. Esse bloco pode ser repetido.
+4. **Contas vinculadas antigas**: `profissional<e-mail do dono>` e `cliente<e-mail do dono>` eram criadas sem senha e não conseguiam entrar. Para que usem a mesma senha do dono:
+
+```js
+// mongosh
+db.users.find({ password: "", email: /^(profissional|cliente)/ }).forEach((account) => {
+  const owner = db.users.findOne({
+    _id: { $in: [account.myOwnerId, ObjectId.isValid(account.myOwnerId) ? new ObjectId(String(account.myOwnerId)) : null] },
+    role: "owner",
+  });
+  if (owner?.password && account.email.replace(/^(profissional|cliente)/, "") === owner.email) {
+    db.users.updateOne({ _id: account._id }, { $set: { password: owner.password } });
+  }
+});
+```
+
+```sql
+-- PostgreSQL
+UPDATE users account SET password = owner.password
+FROM users owner
+WHERE account.password = '' AND owner.password <> '' AND owner.role = 'owner'
+  AND account."myOwnerId"::text = owner."_id"::text
+  AND account.email IN ('profissional' || owner.email, 'cliente' || owner.email);
+```
+
+5. **Links de verificação de e-mail** enviados antes da atualização deixam de valer: o usuário pede um novo.
+
 # Deploy da sua PRÓPRIA API Node.js
 
 ## Passo a Passo

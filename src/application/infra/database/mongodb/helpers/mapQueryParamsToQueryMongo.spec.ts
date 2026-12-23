@@ -53,6 +53,15 @@ describe("mapQueryParamsToQueryMongo", () => {
       },
     });
   });
+  test("mapQueryParamsToQueryMongo should respect the exact date that the code sends", () => {
+    const limit = new Date(2020, 1, 1);
+    expect(mapQueryParamsToQueryMongo({ isFutureexpiresAt: limit })).toEqual({
+      expiresAt: { $gte: limit.toISOString() },
+    });
+    expect(mapQueryParamsToQueryMongo({ isPastexpiresAt: limit })).toEqual({
+      expiresAt: { $lte: limit.toISOString() },
+    });
+  });
   test("mapQueryParamsToQueryMongo with dates will generate date in past", () => {
     const fakeId1 = ObjectId.createFromTime(new Date().getTime()).toString();
     const fakeId2 = ObjectId.createFromTime(new Date().getTime()).toString();

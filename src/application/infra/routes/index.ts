@@ -23,6 +23,7 @@ import { recurrence } from "./recurrence";
 import { ride } from "./ride";
 import { request } from "./request";
 import { appointment } from "./appointment";
+import { scheduleBlock } from "./scheduleBlock";
 import { ratingResult } from "./ratingResult";
 import { rating } from "./rating";
 import { owner } from "./owner";
@@ -60,6 +61,7 @@ const routes = [
   ride,
   request,
   appointment,
+  scheduleBlock,
   ratingResult,
   rating,
   owner,

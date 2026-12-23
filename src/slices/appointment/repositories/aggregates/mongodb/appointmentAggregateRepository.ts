@@ -1,7 +1,6 @@
 import { LoadAvailableTimesRepository, LoadInvoiceRepository } from "../../contracts";
 import {
   AvailableTimesModelRepository,
-  BUSINESS_HOURS_FIELDS,
   QueryAvailableTimesRepository,
 } from "../../../entities";
 import { QueryBuilder } from "@/application/helpers";
@@ -26,9 +25,11 @@ export class AppointmentAggregateRepository
           active: true,
         })
       )
+      // A booking may have several services; the old ones have only `serviceId`
+      .project({ services: { $ifNull: ["$serviceIds", ["$serviceId"]] } })
       .lookup({
         from: "service",
-        localField: "serviceId",
+        localField: "services",
         foreignField: "_id",
         as: "serviceInfo",
       })
@@ -56,29 +57,11 @@ export class AppointmentAggregateRepository
         $expr: {
           $and: [
             { $lt: [toDate("$initDate"), new Date(query.endDay)] },
-            { $gt: [toDate("$endDate"), new Date(query.initDay)] },
+            { $gt: [toDate(BUSY_UNTIL), new Date(query.initDay)] },
           ],
         },
       })
-      .lookup({
-        from: "users",
-        localField: "professionalId",
-        foreignField: "_id",
-        as: "professionalDetails",
-      })
-      .lookup({
-        from: "owner",
-        localField: "professionalDetails.ownerId",
-        foreignField: "_id",
-        as: "owner",
-      })
-      .project({
-        initDate: isoDate("$initDate"),
-        endDate: isoDate("$endDate"),
-        owner: OWNER_HOURS,
-      })
-      // An appointment never disappears because its professional has no owner record
-      .unwind({ path: "$owner", preserveNullAndEmptyArrays: true })
+      .project({ initDate: isoDate("$initDate"), endDate: isoDate(BUSY_UNTIL) })
       .sort({ initDate: 1 })
       .build();
     const appointments = await this.repository.aggregate(queryBuilded);
@@ -86,13 +69,12 @@ export class AppointmentAggregateRepository
       return null;
     }
     return {
-      _id: appointments[0].owner ?? null,
       data: appointments.map(({ initDate, endDate }: any) => ({ initDate, endDate })),
     };
   }
 }
-const toDate = (field: string) => ({ $toDate: field });
-const isoDate = (field: string) => ({
+const BUSY_UNTIL = { $ifNull: ["$busyUntil", "$endDate"] };
+const toDate = (field: any) => ({ $toDate: field });
+const isoDate = (field: any) => ({
   $dateToString: { date: toDate(field), format: "%Y-%m-%dT%H:%M:%S.%LZ" },
 });
-const OWNER_HOURS = Object.fromEntries(BUSINESS_HOURS_FIELDS.map((field) => [field, 1]));

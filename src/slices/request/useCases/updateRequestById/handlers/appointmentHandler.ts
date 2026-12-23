@@ -5,13 +5,19 @@ import {
 } from "@/slices/appointment/repositories";
 import { ConflictError, SlotTakenError } from "@/application/errors";
 import { AppointmentData } from "@/slices/appointment/entities";
+import {
+  bookedTime,
+  loadBookedServices,
+  LoadServiceRepository,
+} from "@/slices/service/repositories";
 import { AbstractHandler } from "../contracts";
 
 export class AppointmentHandler extends AbstractHandler {
   constructor(
     private readonly appointmentRepository: AddAppointmentRepository &
       LoadAppointmentRepository &
-      UpdateAppointmentRepository
+      UpdateAppointmentRepository,
+    private readonly serviceRepository: LoadServiceRepository
   ) {
     super();
   }
@@ -22,6 +28,7 @@ export class AppointmentHandler extends AbstractHandler {
         name: "agendamentoCriado",
         message: request?.message,
         serviceId: request?.serviceId,
+        serviceIds: request?.serviceIds,
         ownerId: request?.ownerId,
         professionalId: request?.professionalId,
         clientId: request?.clientId,
@@ -35,6 +42,7 @@ export class AppointmentHandler extends AbstractHandler {
         email: false,
         initDate: request?.initDate,
         endDate: request?.endDate,
+        busyUntil: await this.busyUntil(request),
         cancelled: false,
         serviceName: request?.serviceName,
         professionalName: request?.professionalName,
@@ -75,6 +83,14 @@ export class AppointmentHandler extends AbstractHandler {
       }
     }
     return super.handle(request);
+  }
+  /** The next client cannot start before the professional cleans and prepares. */
+  private async busyUntil(request: any): Promise<Date | undefined> {
+    const services = await loadBookedServices(this.serviceRepository, request);
+    const { interval } = bookedTime(services ?? []);
+    return interval > 0
+      ? new Date(new Date(request.endDate).getTime() + interval * 60 * 1000)
+      : undefined;
   }
   /** The database refuses a second active appointment on the same slot. */
   private async addAppointment(appointment: AppointmentData) {

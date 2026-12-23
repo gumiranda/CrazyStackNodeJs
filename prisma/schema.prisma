@@ -33,6 +33,7 @@ model appointment {
   requestId        String    @db.Uuid
   message          String?
   serviceId        String    @db.Uuid
+  serviceIds       String[]  @db.VarChar(255)
   ownerId          String    @db.Uuid
   clientId         String    @db.Uuid
   professionalId   String    @db.Uuid
@@ -44,6 +45,8 @@ model appointment {
   email            Boolean?  @default(false)
   initDate         DateTime  @db.Timestamp(6)
   endDate          DateTime  @db.Timestamp(6)
+  busyUntil        DateTime? @db.Timestamp(6)
+  createdForId    String?       @db.Uuid
   cancelledAt      DateTime? @db.Timestamp(6)
   serviceName      String?   @db.VarChar(255)
   professionalName String?   @db.VarChar(255)
@@ -378,6 +381,7 @@ model request {
   updatedAt        DateTime?     @default(now()) @db.Timestamp(6)
   message          String
   serviceId        String        @db.Uuid
+  serviceIds       String[]      @db.VarChar(255)
   ownerId          String        @db.Uuid
   clientId         String        @db.Uuid
   clientUserId     String        @db.Uuid
@@ -397,6 +401,7 @@ model request {
   endDate          DateTime      @db.Timestamp(6)
   cancelledAt      DateTime?     @db.Timestamp(6)
   duration         Int
+  pendingKey       String?       @db.VarChar(64)
   serviceName      String?       @db.VarChar(255)
   professionalName String?       @db.VarChar(255)
   clientName       String?       @db.VarChar(255)
@@ -467,6 +472,7 @@ model service {
   description                   String?
   price                         Decimal      @db.Decimal
   duration                      Int
+  intervalMinutes               Int?
   comission                     Decimal      @db.Decimal
   categoryId                    String       @db.Uuid
   productsQuantityNeeded        Int?
@@ -627,4 +633,23 @@ model trend {
   counter   Int      @default(1)
   createdAt DateTime @default(now())
   updatedAt DateTime @default(now())
+}
+
+/// The rules that only the database guarantees (EXCLUDE, partial indexes) are in scripts.sql
+model scheduleBlock {
+  id             String    @id @default(dbgenerated("uuid_generate_v4()")) @map("_id") @db.Uuid
+  createdById    String    @db.Uuid
+  ownerId        String    @db.Uuid
+  professionalId String?   @db.Uuid
+  name           String    @db.VarChar(255)
+  initDate       DateTime  @db.Timestamp(6)
+  endDate        DateTime  @db.Timestamp(6)
+  hourStart      String?   @db.VarChar(5)
+  hourEnd        String?   @db.VarChar(5)
+  weekDays       String[]  @db.VarChar(10)
+  createdAt      DateTime? @default(now()) @db.Timestamp(6)
+  updatedAt      DateTime? @default(now()) @db.Timestamp(6)
+
+  @@index([professionalId, endDate], map: "blocks_of_professional")
+  @@index([ownerId, endDate], map: "blocks_of_salon")
 }

@@ -3,11 +3,18 @@ import {
   numberFieldsWithOperations,
 } from "@/application/helpers/utils/numberFields";
 import { ObjectId } from "mongodb";
-import { subHours } from "date-fns";
+import { periodLimit } from "@/application/helpers/dateFns/dateFns";
 import { InvalidParamError } from "@/application/errors";
 
 /** Only these fields accept partial text search; the value is always matched literally. */
 const TEXT_SEARCH_FIELDS = ["name"];
+const isOperatorObject = (value: any) =>
+  !!value &&
+  typeof value === "object" &&
+  Object.keys(value).length > 0 &&
+  Object.keys(value).every((key) => key.startsWith("$"));
+const toObjectId = (value: any) =>
+  typeof value === "string" && value.length === 24 ? new ObjectId(value) : value;
 const escapeRegex = (value: string) => value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
 export const mapQueryParamsToQueryMongo = (queryParams: any): any => {
@@ -22,7 +29,12 @@ export const mapQueryParamsToQueryMongo = (queryParams: any): any => {
   const newQuery: any = {};
   const keys = Object.keys(queryParams);
   for (const key of keys) {
-    if (key === "_id" && typeof queryParams[key] === "string") {
+    if (isOperatorObject(queryParams[key])) {
+      // Only code writes them: the schemas of the lists accept nothing but plain values
+      const { $in } = queryParams[key];
+      newQuery[key] =
+        $in && key.includes("Id") ? { $in: $in.map(toObjectId) } : queryParams[key];
+    } else if (key === "_id" && typeof queryParams[key] === "string") {
       newQuery[key] = new ObjectId(queryParams[key]);
     } else if (key?.includes?.("Ids")) {
       const auxArraySplitted = queryParams[key].split?.(",");
@@ -57,11 +69,11 @@ export const mapQueryParamsToQueryMongo = (queryParams: any): any => {
       };
     } else if (key?.includes?.("isPast")) {
       newQuery[key?.replace?.("isPast", "")] = {
-        $lte: subHours(new Date(), 4)?.toISOString(),
+        $lte: periodLimit(queryParams[key]).toISOString(),
       };
     } else if (key?.includes?.("isFuture")) {
       newQuery[key?.replace?.("isFuture", "")] = {
-        $gte: subHours(new Date(), 4)?.toISOString(),
+        $gte: periodLimit(queryParams[key]).toISOString(),
       };
     } else if (keys?.includes?.("endDate") && key?.includes?.("initDate")) {
       newQuery["initDate"] = {

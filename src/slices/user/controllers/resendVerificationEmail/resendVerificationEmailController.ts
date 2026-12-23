@@ -4,12 +4,10 @@ import {
   HttpResponse,
   Validation,
   badRequest,
-  forbidden,
   ok,
 } from "@/application/helpers";
 import { Controller } from "@/application/infra/contracts";
 import { type LoadUser } from "@/slices/user/useCases";
-import { InvalidParamError } from "@/application/errors";
 import type { PublishMessage } from "@/application/infra/messaging";
 
 export class ResendVerificationEmailController extends Controller {
@@ -30,13 +28,13 @@ export class ResendVerificationEmailController extends Controller {
       fields: { email },
       options: { projection: { password: 0 } },
     });
-    if (!user) {
-      return forbidden(new InvalidParamError("email"));
+    // The answer is the same without an account: it must not tell who has one
+    if (user) {
+      await this.publishMessage({
+        topic: "resendEmailVerification",
+        message: JSON.stringify({ userCreated: { email } }),
+      });
     }
-    await this.publishMessage({
-      topic: "resendEmailVerification",
-      message: JSON.stringify({ userCreated: { email } }),
-    });
     return ok({ message: "Email sent successfully" });
   }
 }
